@@ -1,0 +1,5083 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CourtLock (كورت لوك) — Tennis Matchmaking &amp; Court Booking</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            courtbg: '#070b12',
+            courtsurface: '#0d1526',
+            courtelevated: '#142038',
+            optic: '#d4ff33',
+            courtcyan: '#38bdf8'
+          },
+          fontFamily: {
+            sans: ['Inter', 'Cairo', 'sans-serif'],
+            cairo: ['Cairo', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-base: #070b12;
+      --bg-surface: rgba(13, 21, 38, 0.92);
+      --bg-elevated: rgba(20, 32, 56, 0.97);
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(56, 189, 248, 0.48);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --cyan: #38bdf8;
+      --lime: #d4ff33;
+      --lime-soft: #bef264;
+      --amber: #ffb800;
+      --coral: #ff4d6d;
+      --emerald: #10b981;
+      --court-line: rgba(248, 250, 252, 0.055);
+      --shadow-glow: 0 0 32px rgba(56, 189, 248, 0.16), 0 0 18px rgba(212, 255, 51, 0.12);
+      --radius-card: 18px;
+      --radius-btn: 12px;
+      --radius-pill: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', 'Cairo', sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+      position: relative;
+      background-image:
+        linear-gradient(to right, var(--court-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--court-line) 1px, transparent 1px),
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.15), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(212, 255, 51, 0.13), transparent 34%),
+        radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.09), transparent 45%);
+      background-size: 96px 96px, 96px 96px, auto, auto, auto;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 14px;
+      border: 1px solid rgba(212, 255, 51, 0.09);
+      border-radius: 24px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      top: 50%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.14), rgba(212, 255, 51, 0.16), rgba(56, 189, 248, 0.14), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    body[dir="rtl"] {
+      font-family: 'Cairo', 'Inter', sans-serif;
+    }
+
+    /* Match-Day Countdown Ribbon */
+    .countdown-ribbon {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(212, 255, 51, 0.12), rgba(56, 189, 248, 0.12));
+      border-bottom: 1px solid rgba(212, 255, 51, 0.25);
+      padding: 6px 18px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .countdown-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .countdown-pill {
+      font-family: monospace;
+      font-weight: 800;
+      color: var(--lime);
+      background: rgba(7, 11, 18, 0.78);
+      border: 1px solid rgba(212, 255, 51, 0.38);
+      padding: 2px 10px;
+      border-radius: var(--radius-pill);
+    }
+
+    /* Entry Gatekeeper Screen */
+    .entry-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 250;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background:
+        radial-gradient(circle at 18% 14%, rgba(56, 189, 248, 0.2), transparent 40%),
+        radial-gradient(circle at 84% 82%, rgba(212, 255, 51, 0.15), transparent 42%),
+        rgba(5, 9, 18, 0.96);
+      backdrop-filter: blur(18px);
+      overflow-y: auto;
+    }
+
+    .entry-gate.hidden {
+      display: none;
+    }
+
+    .entry-card {
+      width: 100%;
+      max-width: 560px;
+      background: linear-gradient(165deg, rgba(16, 28, 52, 0.97), rgba(7, 11, 18, 0.99));
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--lime);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 26px 76px rgba(0, 0, 0, 0.72), var(--shadow-glow);
+      margin: auto;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .entry-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .entry-sub {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .auth-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: rgba(7, 11, 18, 0.75);
+      padding: 5px;
+      border-radius: 13px;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+    }
+
+    .auth-mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 9px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .auth-mode-btn.active {
+      background: linear-gradient(135deg, var(--cyan), #0ea5e9);
+      color: #04101a;
+    }
+
+    .entry-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .entry-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    .optional-tag {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-inline-start: 4px;
+    }
+
+    .required-star {
+      color: var(--coral);
+      font-weight: 800;
+    }
+
+    /* Remembered Accounts Quick-Select Box */
+    .remembered-box {
+      background: rgba(7, 11, 18, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+    }
+
+    .remembered-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .remembered-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .remembered-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(20, 32, 56, 0.92);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .remembered-chip:hover,
+    .remembered-chip.selected {
+      border-color: var(--lime);
+      background: rgba(212, 255, 51, 0.14);
+      color: var(--lime);
+    }
+
+    .remembered-chip-sub {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .skip-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .skip-copy {
+      flex: 1;
+      min-width: 210px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .skip-copy strong {
+      color: var(--text-secondary);
+      display: block;
+      font-size: 0.83rem;
+      margin-bottom: 2px;
+    }
+
+    /* Watch-Only Banner */
+    .watch-only-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(255, 184, 0, 0.12);
+      border: 1px solid rgba(255, 184, 0, 0.42);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+
+    .watch-only-banner.visible {
+      display: flex;
+    }
+
+    .watch-only-text {
+      font-size: 0.82rem;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    /* Header & Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(16px);
+      background: rgba(7, 11, 18, 0.86);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(212, 255, 51, 0.2), rgba(56, 189, 248, 0.18));
+      border: 1px solid rgba(212, 255, 51, 0.5);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 20px rgba(212, 255, 51, 0.22);
+      transition: transform 0.25s ease;
+    }
+
+    .brand:hover .brand-logo {
+      transform: rotate(-8deg) scale(1.04);
+    }
+
+    .brand-name {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-name .ar-tag {
+      font-size: 0.92rem;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: block;
+      margin-top: -2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .user-pfp {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      display: inline-grid;
+      place-items: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .pass-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .pass-pill.gold {
+      background: rgba(255, 184, 0, 0.16);
+      color: #ffd166;
+      border-color: rgba(255, 184, 0, 0.45);
+    }
+
+    .pass-pill.diamond {
+      background: rgba(212, 255, 51, 0.16);
+      color: var(--lime);
+      border-color: rgba(212, 255, 51, 0.45);
+    }
+
+    .lang-toggle {
+      display: flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .lang-btn.active {
+      background: linear-gradient(135deg, var(--cyan), #0ea5e9);
+      color: #04101a;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 22px 18px 64px;
+    }
+
+    /* Hero Banner */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .hero-card {
+      background:
+        linear-gradient(145deg, rgba(15, 27, 50, 0.94), rgba(7, 11, 18, 0.97)),
+        radial-gradient(circle at 92% 14%, rgba(212, 255, 51, 0.14), transparent 42%);
+      border: 1px solid var(--border-subtle);
+      border-top: 2px solid var(--lime);
+      border-radius: var(--radius-card);
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      inset-inline: 22px;
+      bottom: 72px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(212, 255, 51, 0.26), rgba(56, 189, 248, 0.26), transparent);
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--lime);
+      background: rgba(212, 255, 51, 0.1);
+      border: 1px solid rgba(212, 255, 51, 0.36);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 10px;
+    }
+
+    .hero-title {
+      font-size: clamp(1.45rem, 2.8vw, 2.05rem);
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .hero-title span {
+      color: var(--cyan);
+    }
+
+    .hero-desc {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      max-width: 60ch;
+      margin-bottom: 16px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(7, 11, 18, 0.68);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .stat-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Cancellation Policy Card */
+    .policy-card {
+      background: linear-gradient(160deg, rgba(24, 20, 38, 0.92), rgba(12, 18, 34, 0.95));
+      border: 1px solid rgba(255, 184, 0, 0.32);
+      border-radius: var(--radius-card);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .policy-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #ffd166;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .policy-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .policy-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .policy-fee-highlight {
+      background: rgba(255, 77, 109, 0.14);
+      border: 1px solid rgba(255, 77, 109, 0.35);
+      color: #ff8fa3;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+    }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 18px;
+      scrollbar-width: thin;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.14));
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: var(--shadow-glow);
+    }
+
+    .badge-count {
+      background: var(--cyan);
+      color: #04101a;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .chip-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .chip-btn.active {
+      background: var(--lime);
+      color: #071104;
+      border-color: var(--lime);
+      font-weight: 700;
+    }
+
+    .search-input, .select-input, .text-input {
+      background: rgba(7, 11, 18, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      padding: 8px 12px;
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .search-input:focus, .select-input:focus, .text-input:focus {
+      border-color: var(--cyan);
+    }
+
+    /* Grids & Cards */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: linear-gradient(160deg, rgba(15, 24, 43, 0.9), rgba(9, 15, 29, 0.94));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(212, 255, 51, 0.6), rgba(56, 189, 248, 0.6), transparent);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(212, 255, 51, 0.45);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), 0 0 22px rgba(212, 255, 51, 0.1);
+    }
+
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    .empty-state-card {
+      background: linear-gradient(160deg, rgba(15, 24, 43, 0.85), rgba(9, 15, 29, 0.92));
+      border: 1px dashed rgba(56, 189, 248, 0.38);
+      border-radius: var(--radius-card);
+      padding: 28px 20px;
+      text-align: center;
+      grid-column: 1 / -1;
+    }
+
+    .player-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .player-identity {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: #05101a;
+      background: linear-gradient(135deg, var(--lime), var(--cyan));
+      box-shadow: 0 0 16px rgba(212, 255, 51, 0.22);
+      flex-shrink: 0;
+    }
+
+    .player-name {
+      font-weight: 800;
+      font-size: 0.98rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .online-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 8px var(--lime);
+      display: inline-block;
+    }
+
+    .player-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .utr-badge {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--cyan);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-secondary);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #0ea5e9);
+      color: #04101a;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.22);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-lime {
+      background: linear-gradient(135deg, var(--lime), var(--lime-soft));
+      color: #071203;
+      box-shadow: 0 6px 18px rgba(212, 255, 51, 0.22);
+    }
+
+    .btn-lime:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    .btn-danger {
+      background: rgba(255, 77, 109, 0.16);
+      color: #ff8fa3;
+      border: 1px solid rgba(255, 77, 109, 0.38);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Live Court Slot Grid */
+    .slot-grid-box {
+      background: rgba(7, 11, 18, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .slot-grid-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .slot-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .slot-pill {
+      background: rgba(20, 32, 56, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 7px 8px;
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .slot-pill:hover:not(.booked) {
+      border-color: var(--cyan);
+    }
+
+    .slot-pill.selected {
+      background: rgba(212, 255, 51, 0.16);
+      border-color: var(--lime);
+      color: var(--lime);
+    }
+
+    .slot-pill.booked {
+      background: rgba(255, 77, 109, 0.12);
+      border-color: rgba(255, 77, 109, 0.35);
+      color: #ff8fa3;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+
+    /* Chat & Requests Layout */
+    .chat-layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 16px;
+      min-height: 400px;
+    }
+
+    .chat-sidebar, .chat-main {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 14px;
+    }
+
+    .friend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      margin-bottom: 6px;
+    }
+
+    .friend-item.active {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .chat-messages {
+      height: 265px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      background: rgba(7, 11, 18, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+
+    .msg-bubble {
+      max-width: 78%;
+      padding: 9px 13px;
+      border-radius: 14px;
+      font-size: 0.84rem;
+    }
+
+    .msg-me {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(14, 165, 233, 0.18));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .msg-them {
+      align-self: flex-start;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .msg-time {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Booking & Split Calculator */
+    .booking-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .summary-box {
+      background: rgba(7, 11, 18, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      margin-bottom: 7px;
+      color: var(--text-secondary);
+    }
+
+    .summary-row.total {
+      border-top: 1px dashed var(--border-subtle);
+      padding-top: 9px;
+      margin-top: 9px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    /* Passes Grid */
+    .pass-card {
+      background: linear-gradient(160deg, rgba(16, 27, 49, 0.95), rgba(7, 11, 18, 0.98));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .pass-card.featured {
+      border-color: var(--cyan);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .pass-card.diamond-card {
+      border-color: var(--lime);
+    }
+
+    .pass-price {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .pass-price span {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .pass-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .pro-zone-banner {
+      margin-top: 18px;
+      background: linear-gradient(135deg, rgba(212, 255, 51, 0.1), rgba(56, 189, 248, 0.1));
+      border: 1px solid rgba(212, 255, 51, 0.36);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* Locked Booking Item & Desk Pass */
+    .booking-item {
+      background: rgba(7, 11, 18, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .status-pill {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+    }
+
+    .status-locked {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .status-cancelled {
+      background: rgba(255, 77, 109, 0.16);
+      color: #ff8fa3;
+      border: 1px solid rgba(255, 77, 109, 0.35);
+    }
+
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--lime);
+      background: rgba(212, 255, 51, 0.12);
+      border: 1px solid rgba(212, 255, 51, 0.36);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .desk-pass-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.08), rgba(212, 255, 51, 0.06));
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+    }
+
+    .desk-pass-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .desk-code-pill {
+      font-family: monospace;
+      font-size: 0.84rem;
+      letter-spacing: 0.06em;
+      background: rgba(7, 11, 18, 0.9);
+      color: var(--lime);
+      border: 1px solid rgba(212, 255, 51, 0.45);
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .desk-pass-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    /* Upcoming Match Popup Card */
+    .upcoming-alert-card {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(212, 255, 51, 0.1));
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .upcoming-alert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--lime);
+      background: rgba(212, 255, 51, 0.14);
+      border: 1px solid rgba(212, 255, 51, 0.4);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .upcoming-alert-venue {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .auth-error-box {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 77, 109, 0.14);
+      border: 1px solid rgba(255, 77, 109, 0.45);
+      color: #ff9eb0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .auth-error-box.visible {
+      display: block;
+    }
+
+    .auth-error-link {
+      background: none;
+      border: none;
+      color: var(--lime);
+      font-weight: 800;
+      text-decoration: underline;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: inherit;
+      padding: 0 2px;
+    }
+
+    /* Payment Verification & Settlement States */
+    .verify-stage-box {
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(7, 11, 18, 0.82);
+    }
+
+    .verify-stage-box.verifying {
+      border-color: rgba(255, 184, 0, 0.55);
+      background: rgba(255, 184, 0, 0.09);
+    }
+
+    .verify-stage-box.secured {
+      border-color: rgba(16, 185, 129, 0.6);
+      background: rgba(16, 185, 129, 0.11);
+    }
+
+    .verify-stage-box.failed {
+      border-color: rgba(255, 77, 109, 0.55);
+      background: rgba(255, 77, 109, 0.1);
+    }
+
+    .verify-step-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .secured-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .section-divider {
+      border: none;
+      border-top: 1px dashed var(--border-subtle);
+      margin: 14px 0;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 15, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 120;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    .pay-methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .pay-opt {
+      background: rgba(7, 11, 18, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 9px 6px;
+      text-align: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.18s ease;
+    }
+
+    .pay-opt.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+      color: #ffffff;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 300;
+      background: var(--bg-elevated);
+      border: 1px solid var(--cyan);
+      color: var(--text-primary);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      transform: translateY(24px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      max-width: 360px;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    @media (max-width: 960px) {
+      .hero, .booking-grid, .chat-layout, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .grid-2, .entry-grid-2, .entry-grid-3, .desk-pass-grid, .slot-pills {
+        grid-template-columns: 1fr;
+      }
+      .hero-stats {
+        grid-template-columns: 1fr;
+      }
+      .entry-card {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Match-Day Countdown Ribbon -->
+  <div class="countdown-ribbon">
+    <div class="countdown-inner">
+      <span id="countdownLabel">🎾 Prime Court Match Window (05:00 PM EET)</span>
+      <span class="countdown-pill" id="matchCountdownTimer">00:00:00</span>
+    </div>
+  </div>
+
+  <!-- ENTRY GATEKEEPER (CREATE ACCOUNT / SIGN IN / WATCH-ONLY PREVIEW) -->
+  <div class="entry-gate" id="entryGate" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+    <div class="entry-card">
+      <div class="entry-top">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="#38bdf8" stroke-width="2.2" />
+              <path d="M5.5 6.5C9.5 9.5 11.5 14.5 9.5 20.2" stroke="#d4ff33" stroke-width="2" stroke-linecap="round" />
+              <path d="M18.5 5.5C14.2 8.8 12.5 14.2 15.2 19.8" stroke="#d4ff33" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">CourtLock <span class="ar-tag">كورت لوك</span></div>
+            <span class="brand-sub" data-i18n="brandSub">Cairo &amp; Egypt Tennis Radar</span>
+          </div>
+        </div>
+
+        <div class="lang-toggle" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" id="entryLangEnBtn" onclick="setLanguage('en')">EN</button>
+          <button type="button" class="lang-btn" id="entryLangArBtn" onclick="setLanguage('ar')">عربي</button>
+        </div>
+      </div>
+
+      <h1 class="entry-title" id="entryTitle" data-i18n="entryTitle">Enter CourtLock</h1>
+      <p class="entry-sub" id="entrySub" data-i18n="entrySub">
+        Create your real player account or sign in to appear on the radar, add friends, chat, and lock courts—or open Watch-Only Preview.
+      </p>
+
+      <div class="auth-mode-tabs">
+        <button type="button" class="auth-mode-btn active" id="modeRegisterBtn" onclick="switchAuthMode('register')" data-i18n="createAccountTab">
+          Create Account
+        </button>
+        <button type="button" class="auth-mode-btn" id="modeSigninBtn" onclick="switchAuthMode('signin')" data-i18n="signInTab">
+          Sign In
+        </button>
+      </div>
+
+      <!-- Create Account Form -->
+      <form id="registerForm" onsubmit="handleCreateAccount(event)">
+        <div class="entry-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="regFirstName">
+              <span data-i18n="firstNameLbl">First Name</span> <span class="required-star">*</span>
+            </label>
+            <input type="text" id="regFirstName" class="text-input btn-full" required placeholder="First name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regFamilyName">
+              <span data-i18n="familyNameLbl">Family / Full Name</span> <span class="required-star">*</span>
+            </label>
+            <input type="text" id="regFamilyName" class="text-input btn-full" required placeholder="Family name" />
+          </div>
+        </div>
+
+        <div class="entry-grid-3">
+          <div class="form-group">
+            <label class="form-label" for="regAge">
+              <span data-i18n="ageLbl">Age</span>
+              <span class="optional-tag" data-i18n="optionalTag">(Optional)</span>
+            </label>
+            <input type="number" id="regAge" class="text-input btn-full" min="8" max="95" placeholder="24" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regGender">
+              <span data-i18n="genderLbl">Gender</span>
+              <span class="optional-tag" data-i18n="optionalTag">(Optional)</span>
+            </label>
+            <select id="regGender" class="select-input btn-full">
+              <option value="" data-i18n="selectGenderOpt">Select...</option>
+              <option value="Male" data-i18n="genderMale">Male</option>
+              <option value="Female" data-i18n="genderFemale">Female</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regArea">
+              <span data-i18n="areaLbl">Area</span>
+              <span class="optional-tag" data-i18n="optionalTag">(Optional)</span>
+            </label>
+            <select id="regArea" class="select-input btn-full">
+              <option value="Maadi">Maadi</option>
+              <option value="Zamalek">Zamalek</option>
+              <option value="Mohandessin">Mohandessin</option>
+              <option value="New Cairo">New Cairo</option>
+              <option value="Sheikh Zayed">Sheikh Zayed</option>
+              <option value="Alexandria">Alexandria</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="entry-grid-3">
+          <div class="form-group">
+            <label class="form-label" for="regPhone">
+              <span data-i18n="phoneLbl">Phone Number</span> <span class="required-star">*</span>
+            </label>
+            <input type="tel" id="regPhone" class="text-input btn-full" required placeholder="+20 10..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regEmail">
+              <span data-i18n="emailLbl">Email</span>
+              <span class="optional-tag" data-i18n="optionalTag">(Optional)</span>
+            </label>
+            <input type="email" id="regEmail" class="text-input btn-full" placeholder="name@email.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regPassword">
+              <span data-i18n="passwordLbl">Password</span> <span class="required-star">*</span>
+            </label>
+            <input type="password" id="regPassword" class="text-input btn-full" required minlength="6" placeholder="••••••••" />
+          </div>
+        </div>
+
+        <div class="entry-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="regRank">
+              <span data-i18n="rankLbl">Rank / UTR / Level</span>
+              <span class="optional-tag" data-i18n="optionalTag">(Optional)</span>
+            </label>
+            <input type="text" id="regRank" class="text-input btn-full" placeholder="e.g., UTR 5.5 or Intermediate" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="regClub">
+              <span data-i18n="homeClubLbl">Home Club / Court</span>
+              <span class="optional-tag" data-i18n="optionalTag">(Optional)</span>
+            </label>
+            <input type="text" id="regClub" class="text-input btn-full" placeholder="e.g., The Field Maadi" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" data-i18n="createAccountSubmit">
+          Create Account &amp; Enter
+        </button>
+      </form>
+
+      <!-- Sign In Form -->
+      <form id="signinForm" style="display: none;" onsubmit="handleSignIn(event)">
+        <div class="auth-error-box" id="signinErrorBox" role="alert"></div>
+
+        <div class="remembered-box" id="rememberedAccountsBox" style="display: none;">
+          <div class="remembered-header">
+            <span data-i18n="rememberedAccountsLbl">🔐 REMEMBERED ACCOUNTS (PASSWORD REQUIRED)</span>
+            <span style="color:var(--text-muted);font-weight:600;" data-i18n="tapToSelectLbl">Tap to fill ID</span>
+          </div>
+          <div class="remembered-list" id="rememberedAccountsList"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="loginIdentifier">
+            <span data-i18n="loginIdLbl">Email or Phone Number</span> <span class="required-star">*</span>
+          </label>
+          <input type="text" id="loginIdentifier" class="text-input btn-full" required placeholder="Email or phone number" oninput="clearSigninError()" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">
+            <span data-i18n="passwordLbl">Password</span> <span class="required-star">*</span>
+          </label>
+          <input type="password" id="loginPassword" class="text-input btn-full" required placeholder="Enter the password you created" oninput="clearSigninError()" />
+        </div>
+
+        <button type="submit" class="btn btn-lime btn-full" data-i18n="signInSubmit">
+          Sign In to CourtLock
+        </button>
+      </form>
+
+      <!-- Watch-Only Preview Option -->
+      <div class="skip-box">
+        <div class="skip-copy">
+          <strong data-i18n="skipTitle">Watch-Only Preview</strong>
+          <span data-i18n="skipDesc">Browse live radar, courts, and passes read-only without interacting or locking matches.</span>
+        </div>
+        <button type="button" class="btn btn-ghost" onclick="enterWatchOnlyMode()" data-i18n="skipBtn">
+          Watch-Only Preview
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand" onclick="switchTab('radar')">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="#38bdf8" stroke-width="2.2" />
+            <path d="M5.5 6.5C9.5 9.5 11.5 14.5 9.5 20.2" stroke="#d4ff33" stroke-width="2" stroke-linecap="round" />
+            <path d="M18.5 5.5C14.2 8.8 12.5 14.2 15.2 19.8" stroke="#d4ff33" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">CourtLock <span class="ar-tag">كورت لوك</span></div>
+          <span class="brand-sub" data-i18n="brandSub">Cairo &amp; Egypt Tennis Radar</span>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost" style="padding: 6px 11px; font-size: 0.76rem;" id="upcomingAlertBtn" onclick="openUpcomingMatchPopup(true)" data-i18n="upcomingBtn">
+          ⏰ Upcoming Match
+        </button>
+
+        <button type="button" class="btn btn-ghost" style="padding: 6px 11px; font-size: 0.76rem; display: none;" id="headerEditAccountBtn" onclick="openEditAccountModal()" data-i18n="editAccountBtn">
+          ✏️ Edit Account
+        </button>
+
+        <button type="button" class="user-chip" id="headerUserChip" onclick="handleHeaderChipClick()" title="Account Status">
+          <span class="user-pfp" id="headerUserPfp">👁</span>
+          <span id="headerUserName">Watch Only</span>
+          <span class="pass-pill" id="headerPassBadge">WATCH ONLY</span>
+          <span id="headerChipActionHint" style="font-size:0.72rem;color:var(--cyan);font-weight:700;" data-i18n="switchAccountHint">Sign In</span>
+        </button>
+
+        <div class="lang-toggle" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" id="langEnBtn" onclick="setLanguage('en')">EN</button>
+          <button type="button" class="lang-btn" id="langArBtn" onclick="setLanguage('ar')">عربي</button>
+        </div>
+
+        <button type="button" class="btn btn-ghost" style="padding: 6px 11px; font-size: 0.76rem; display: none;" id="headerSignOutBtn" onclick="signOutAccount()" data-i18n="signOutBtn">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+    <!-- Watch-Only Mode Banner -->
+    <div class="watch-only-banner" id="watchOnlyBanner">
+      <div class="watch-only-text" id="watchOnlyBannerText" data-i18n="watchOnlyBanner">
+        👁 Watch-Only Preview: Browsing in preview mode. Create an account or sign in to appear on the radar, add friends, chat, or lock matches.
+      </div>
+      <button type="button" class="btn btn-primary" onclick="openEntryGate()" data-i18n="accountActionBtn">
+        Sign In / Create Account
+      </button>
+    </div>
+
+    <!-- Hero & Cancellation Policy -->
+    <section class="hero">
+      <div class="hero-card">
+        <div class="hero-badge" data-i18n="heroBadge">⚡ LIVE EGYPT TENNIS RADAR • INSTANT COURT LOCK</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px;">
+          <span class="tag" style="border-color: rgba(212,255,51,0.38); color: var(--lime);">🎾 Singles</span>
+          <span class="tag" style="border-color: rgba(56,189,248,0.38); color: var(--cyan);">👥 Doubles</span>
+          <span class="tag" style="border-color: rgba(255,184,0,0.38); color: #ffd166;">⚡ Sparring</span>
+          <span class="tag" style="border-color: rgba(16,185,129,0.38); color: #34d399;">🏆 Ladder</span>
+        </div>
+        <h1 class="hero-title" data-i18n="heroTitle">
+          Show Up. <span>Lock the Court.</span> Own Every Rally.
+        </h1>
+        <p class="hero-desc" data-i18n="heroDesc">
+          Connect with real tennis players across Maadi, Zamalek, Mohandessin, New Cairo, Sheikh Zayed, and Alexandria, or match for private courts—with 30 EGP/hr public court fees and 15 EGP/hr private match fees.
+        </p>
+        <div class="hero-stats">
+          <div class="stat-box">
+            <div class="stat-val">30 / 15 EGP</div>
+            <div class="stat-lbl" data-i18n="statFee">Public / Private Fee per Hr</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">50 EGP</div>
+            <div class="stat-lbl" data-i18n="statCancel">Late Cancel Fee (&lt; 3h)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val">199 / 1499</div>
+            <div class="stat-lbl" data-i18n="statPasses">Gold Mo / Diamond Yr (EGP)</div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="policy-card">
+        <div>
+          <div class="policy-title" data-i18n="policyTitle">🛡️ 3-Hour Cancellation &amp; Court Rules</div>
+          <ul class="policy-list" style="margin-top: 10px;">
+            <li>✅ <span data-i18n="policyRule1">Free cancellation if cancelled <strong>more than 3 hours</strong> before scheduled start.</span></li>
+            <li>⏱️ <span data-i18n="policyRule2">Public courts carry a <strong>30 EGP/hr</strong> fee; private-court matches carry a <strong>15 EGP/hr</strong> fee (waived on active passes).</span></li>
+            <li>🎾 <span data-i18n="policyRule3">Add a player or send a <strong>Request</strong> first, and show your <strong>Desk Pass</strong> at partnered courts.</span></li>
+          </ul>
+        </div>
+        <div class="policy-fee-highlight" data-i18n="policyPenalty">
+          ⚠️ Cancelling within 3 hours of match start triggers a 50 EGP cancellation fee.
+        </div>
+      </aside>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="radar" onclick="switchTab('radar')">
+        <span data-i18n="tabRadar">Player Radar &amp; Chat</span>
+        <span class="badge-count" id="radarCount">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="requests" onclick="switchTab('requests')">
+        <span data-i18n="tabRequests">Match Requests</span>
+        <span class="badge-count" id="requestsCount">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="book" onclick="switchTab('book')">
+        <span data-i18n="tabBook">Book &amp; Lock Court</span>
+        <span class="badge-count" id="bookingsCount">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="passes" onclick="switchTab('passes')">
+        <span data-i18n="tabPasses">Passes &amp; Perks</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: PLAYER RADAR, FRIENDS & CHAT -->
+    <section class="tab-panel active" id="tab-radar">
+      <div class="filter-bar">
+        <div class="filter-group" id="areaFilters">
+          <button type="button" class="chip-btn active" data-area="ALL" onclick="setAreaFilter('ALL')" data-i18n="allAreas">All Areas</button>
+          <button type="button" class="chip-btn" data-area="Maadi" onclick="setAreaFilter('Maadi')">Maadi</button>
+          <button type="button" class="chip-btn" data-area="Zamalek" onclick="setAreaFilter('Zamalek')">Zamalek</button>
+          <button type="button" class="chip-btn" data-area="Mohandessin" onclick="setAreaFilter('Mohandessin')">Mohandessin</button>
+          <button type="button" class="chip-btn" data-area="New Cairo" onclick="setAreaFilter('New Cairo')">New Cairo</button>
+          <button type="button" class="chip-btn" data-area="Sheikh Zayed" onclick="setAreaFilter('Sheikh Zayed')">Sheikh Zayed</button>
+          <button type="button" class="chip-btn" data-area="Alexandria" onclick="setAreaFilter('Alexandria')">Alexandria</button>
+        </div>
+
+        <div class="filter-group">
+          <input type="text" id="playerSearch" class="search-input" placeholder="Search player or club..." oninput="renderPlayers()" />
+          <select id="levelFilter" class="select-input" onchange="renderPlayers()">
+            <option value="ALL" data-i18n="allLevels">All Levels</option>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+          <select id="genderFilter" class="select-input" onchange="renderPlayers()">
+            <option value="ALL">All Genders</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+          </select>
+          <select id="surfaceRadarFilter" class="select-input" onchange="renderPlayers()">
+            <option value="ALL">All Surfaces</option>
+            <option value="Clay">Clay</option>
+            <option value="Hard / Acrylic">Hard / Acrylic</option>
+            <option value="Clay & Hard">Clay &amp; Hard</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-3" id="playersGrid"></div>
+
+      <!-- Friends List & Direct Chat -->
+      <div style="margin-top: 24px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <h2 style="font-size: 1.08rem; font-weight: 800;" data-i18n="friendsChatTitle">
+            💬 Friends &amp; Direct Chat
+          </h2>
+          <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:0.78rem;" onclick="openChatDrawerModal()">
+            Open Chat Drawer
+          </button>
+        </div>
+        <div class="chat-layout">
+          <div class="chat-sidebar">
+            <div style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); margin-bottom: 10px;" data-i18n="yourFriendsLbl">
+              YOUR ADDED FRIENDS
+            </div>
+            <div id="friendsList"></div>
+          </div>
+
+          <div class="chat-main">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <div>
+                <div style="font-weight: 800; font-size: 0.95rem;" id="activeChatName">No friend selected</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);" id="activeChatMeta">Add a real player from the radar to start chatting</div>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages"></div>
+
+            <form class="chat-form" onsubmit="sendChatMessage(event)">
+              <input type="text" id="chatInput" class="text-input" style="flex: 1;" placeholder="Write a message to coordinate a match..." />
+              <button type="submit" class="btn btn-primary" data-i18n="sendBtn">Send</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MATCH REQUESTS HUB -->
+    <section class="tab-panel" id="tab-requests">
+      <div class="grid-2">
+        <div class="card" style="justify-content: flex-start;">
+          <div>
+            <h2 style="font-size: 1.05rem; font-weight: 800; margin-bottom: 6px;" data-i18n="incomingReqTitle">
+              📥 Incoming Match Requests
+            </h2>
+            <p class="player-meta" style="margin-bottom: 14px;" data-i18n="incomingReqDesc">
+              Incoming match requests from players on CourtLock appear here.
+            </p>
+            <div id="incomingRequestsList"></div>
+          </div>
+        </div>
+
+        <div class="card" style="justify-content: flex-start;">
+          <div>
+            <h2 style="font-size: 1.05rem; font-weight: 800; margin-bottom: 6px;" data-i18n="outgoingReqTitle">
+              📤 Outgoing Match Requests
+            </h2>
+            <p class="player-meta" style="margin-bottom: 14px;" data-i18n="outgoingReqDesc">
+              Track or cancel match requests you send to players.
+            </p>
+            <div id="outgoingRequestsList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BOOK & LOCK COURT -->
+    <section class="tab-panel" id="tab-book">
+      <div class="booking-grid">
+        <div class="card" style="justify-content: flex-start;">
+          <h2 style="font-size: 1.08rem; font-weight: 800; margin-bottom: 12px;" data-i18n="bookCourtTitle">
+            🏟️ Lock Match &amp; Court
+          </h2>
+
+          <div class="form-group">
+            <label class="form-label" for="bookingCourtMode" data-i18n="courtModeLbl">Court Type</label>
+            <select id="bookingCourtMode" class="select-input btn-full" onchange="handleCourtModeChange()">
+              <option value="public" data-i18n="publicCourtOpt">Public / Club Court (30 EGP/hr fee)</option>
+              <option value="private" data-i18n="privateCourtOpt">Private Court / Opponent Only (15 EGP/hr fee)</option>
+            </select>
+          </div>
+
+          <div id="publicVenueFilters" class="entry-grid-2" style="margin-bottom: 8px;">
+            <div class="form-group" style="margin-bottom: 4px;">
+              <label class="form-label" for="venueSearchInput" data-i18n="venueSearchLbl">Search Club / Academy</label>
+              <input type="text" id="venueSearchInput" class="text-input btn-full" placeholder="e.g., Field Maadi, توفيقية, Smash..." oninput="populateVenues()" />
+            </div>
+            <div class="form-group" style="margin-bottom: 4px;">
+              <label class="form-label" for="surfaceFilterSelect" data-i18n="surfaceFilterLbl">Court Surface</label>
+              <select id="surfaceFilterSelect" class="select-input btn-full" onchange="populateVenues()">
+                <option value="ALL" data-i18n="allSurfacesOpt">All Surfaces</option>
+                <option value="Clay">Clay</option>
+                <option value="Hard / Acrylic">Hard / Acrylic</option>
+                <option value="Clay & Hard">Clay &amp; Hard</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" id="venueSelectGroup">
+            <label class="form-label" for="bookingVenue" data-i18n="selectVenueLbl">Select Club / Court</label>
+            <select id="bookingVenue" class="select-input btn-full" onchange="updateBookingSummary()"></select>
+          </div>
+
+          <div class="form-group" id="privateCourtNoteGroup" style="display: none;">
+            <label class="form-label" for="privateCourtLocation" data-i18n="privateLocLbl">Private Court / Opponent Note (Optional)</label>
+            <input type="text" id="privateCourtLocation" class="text-input btn-full" placeholder="e.g., Private compound court or agreed court" oninput="updateBookingSummary()" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="bookingPartner" data-i18n="selectPartnerLbl">Match Partner</label>
+            <select id="bookingPartner" class="select-input btn-full" onchange="updateBookingSummary()"></select>
+          </div>
+
+          <div class="entry-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="bookingDate" data-i18n="dateLbl">Date</label>
+              <input type="date" id="bookingDate" class="text-input btn-full" onchange="updateBookingSummary()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bookingStartHour">Start Time</label>
+              <select id="bookingStartHour" class="select-input btn-full" onchange="updateBookingSummary()">
+                <option value="09|09:00 AM">09:00 AM</option>
+                <option value="11|11:00 AM">11:00 AM</option>
+                <option value="15|03:00 PM">03:00 PM</option>
+                <option value="17|05:00 PM" selected>05:00 PM</option>
+                <option value="19|07:00 PM">07:00 PM</option>
+                <option value="20|08:00 PM">08:00 PM</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bookingDuration">Duration</label>
+              <select id="bookingDuration" class="select-input btn-full" onchange="updateBookingSummary()">
+                <option value="1" selected>1 Hour</option>
+                <option value="2">2 Hours</option>
+                <option value="3">3 Hours</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Court Time-Slot Availability Grid -->
+          <div class="slot-grid-box" id="liveSlotAvailabilityBox">
+            <div class="slot-grid-header">
+              <span>⚡ LIVE COURT SLOT AVAILABILITY</span>
+              <span style="color:var(--text-muted);font-weight:600;" id="slotGridDateLabel">Selected Date</span>
+            </div>
+            <div class="slot-pills" id="liveSlotPills"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="splitMode" data-i18n="splitLbl">Payment Split</label>
+            <select id="splitMode" class="select-input btn-full" onchange="updateBookingSummary()">
+              <option value="50_50" data-i18n="split50">50 / 50 Split With Partner</option>
+              <option value="100_me" data-i18n="split100">Pay 100% Yourself</option>
+            </select>
+          </div>
+
+          <div class="summary-box">
+            <div class="summary-row">
+              <span data-i18n="courtSubtotalLbl">Court Rental Subtotal</span>
+              <span id="sumCourtSubtotal">140 EGP</span>
+            </div>
+            <div class="summary-row">
+              <span id="sumPlatformFeeLbl">CourtLock Fee (30 EGP/hr × 1h)</span>
+              <span id="sumPlatformFee">30 EGP</span>
+            </div>
+            <div class="summary-row total">
+              <span id="sumPayLabel" data-i18n="yourShareLbl">Your 50% Share To Lock Now</span>
+              <span id="sumTotalPay">85 EGP</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-full" style="margin-top: 14px;" onclick="openCheckoutForBooking()" data-i18n="proceedPayBtn">
+            Proceed to Verify &amp; Lock Court
+          </button>
+        </div>
+
+        <div class="card" style="justify-content: flex-start;">
+          <h2 style="font-size: 1.08rem; font-weight: 800; margin-bottom: 6px;" data-i18n="myBookingsTitle">
+            🔒 My Locked Matches &amp; Desk Passes
+          </h2>
+          <p class="player-meta" style="margin-bottom: 12px;" data-i18n="myBookingsDesc">
+            Only payment-verified matches are locked. Toggle Desk Pass for check-in, log your set score, or cancel (&lt; 3 hours before start = 50 EGP cancellation fee).
+          </p>
+          <div id="myBookingsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PASSES & PERKS -->
+    <section class="tab-panel" id="tab-passes">
+      <div class="grid-3">
+        <div class="pass-card">
+          <div>
+            <div class="tag" style="margin-bottom: 8px;">🎾 WARM-UP COURT • FREE RADAR</div>
+            <h3 style="font-size: 1.15rem; font-weight: 800;">Starter Player</h3>
+            <div class="pass-price" style="margin: 10px 0;">0 EGP <span>/ forever</span></div>
+            <ul class="pass-features">
+              <li>• Browse real players &amp; clubs across Egypt</li>
+              <li>• Friend list &amp; direct chat</li>
+              <li>• 30 EGP/hr public or 15 EGP/hr private court fee</li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-ghost btn-full" onclick="selectPass('FREE')">Activate Starter Tier</button>
+        </div>
+
+        <div class="pass-card featured">
+          <div>
+            <div class="tag" style="margin-bottom: 8px; color: #ffd166; border-color: rgba(255,184,0,0.4);">🏆 PRO / GOLD PASS</div>
+            <h3 style="font-size: 1.15rem; font-weight: 800;">Pro / Gold Pass</h3>
+            <div class="pass-price" style="margin: 10px 0;">199 EGP <span>/ month</span></div>
+            <ul class="pass-features">
+              <li>• <strong>0 EGP</strong> CourtLock hourly court &amp; private match fees</li>
+              <li>• Priority radar matching &amp; instant slot alerts</li>
+              <li>• Gold Verified badge on your player card</li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" onclick="selectPass('GOLD')">Verify &amp; Activate Pro / Gold (199 EGP/mo)</button>
+        </div>
+
+        <div class="pass-card diamond-card">
+          <div>
+            <div class="tag" style="margin-bottom: 8px; color: var(--lime); border-color: rgba(212,255,51,0.45);">💎 DIAMOND / ELITE + PRO ZONE</div>
+            <h3 style="font-size: 1.15rem; font-weight: 800;">Diamond / Elite Pass</h3>
+            <div class="pass-price" style="color: var(--lime); margin: 10px 0;">1,499 EGP <span>/ year</span></div>
+            <ul class="pass-features">
+              <li>• Everything in Pro / Gold for a full year</li>
+              <li>• <strong>Pro Player Zone</strong> access (high-UTR lobbies, match stats &amp; pro hitting invites)</li>
+              <li>• Diamond Elite badge &amp; priority support</li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-lime btn-full" onclick="selectPass('DIAMOND')">Verify &amp; Activate Diamond / Elite (1,499 EGP/yr)</button>
+        </div>
+      </div>
+
+      <div class="pro-zone-banner" id="proZoneStatusBox">
+        <div>
+          <div style="font-weight: 800; font-size: 0.95rem; color: var(--lime);">💎 Pro Player Zone</div>
+          <div class="player-meta" id="proZoneStatusDesc">
+            Included with Diamond / Elite Pass (1,499 EGP/yr) after verified payment: unlock high-UTR sparring lobbies, set analytics, and priority academy invites.
+          </div>
+        </div>
+        <button type="button" class="btn btn-lime" id="proZoneActionBtn" onclick="selectPass('DIAMOND')">
+          Unlock Pro Player Zone
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit Account Modal -->
+  <div class="modal-backdrop" id="editAccountModal" role="dialog" aria-modal="true" aria-labelledby="editAccountTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="editAccountTitle" data-i18n="editAccountTitle">✏️ Edit Account &amp; Security</div>
+        <button type="button" class="close-btn" onclick="closeEditAccountModal()" aria-label="Close">×</button>
+      </div>
+
+      <form id="editAccountForm" onsubmit="handleSaveAccountEdits(event)">
+        <div class="auth-error-box" id="editAccountErrorBox" role="alert"></div>
+
+        <div class="entry-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="editFirstName">
+              <span data-i18n="firstNameLbl">First Name</span> <span class="required-star">*</span>
+            </label>
+            <input type="text" id="editFirstName" class="text-input btn-full" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editFamilyName">
+              <span data-i18n="familyNameLbl">Family / Full Name</span> <span class="required-star">*</span>
+            </label>
+            <input type="text" id="editFamilyName" class="text-input btn-full" required />
+          </div>
+        </div>
+
+        <div class="entry-grid-3">
+          <div class="form-group">
+            <label class="form-label" for="editAge" data-i18n="ageLbl">Age</label>
+            <input type="number" id="editAge" class="text-input btn-full" min="8" max="95" placeholder="24" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editGender" data-i18n="genderLbl">Gender</label>
+            <select id="editGender" class="select-input btn-full">
+              <option value="" data-i18n="selectGenderOpt">Select...</option>
+              <option value="Male" data-i18n="genderMale">Male</option>
+              <option value="Female" data-i18n="genderFemale">Female</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editArea" data-i18n="areaLbl">Area</label>
+            <select id="editArea" class="select-input btn-full">
+              <option value="Maadi">Maadi</option>
+              <option value="Zamalek">Zamalek</option>
+              <option value="Mohandessin">Mohandessin</option>
+              <option value="New Cairo">New Cairo</option>
+              <option value="Sheikh Zayed">Sheikh Zayed</option>
+              <option value="Alexandria">Alexandria</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="entry-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="editPhone">
+              <span data-i18n="phoneLbl">Phone Number</span> <span class="required-star">*</span>
+            </label>
+            <input type="tel" id="editPhone" class="text-input btn-full" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editRank" data-i18n="rankLbl">Rank / UTR / Level</label>
+            <input type="text" id="editRank" class="text-input btn-full" placeholder="e.g., UTR 5.5 or Intermediate" />
+          </div>
+        </div>
+
+        <hr class="section-divider" />
+
+        <div style="font-size: 0.84rem; font-weight: 800; color: var(--cyan); margin-bottom: 10px;" data-i18n="changePasswordSection">
+          🔐 Change Password (Optional)
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="editCurrentPassword" data-i18n="currentPasswordLbl">Current Password</label>
+          <input type="password" id="editCurrentPassword" class="text-input btn-full" placeholder="Required only if changing password" />
+        </div>
+
+        <div class="entry-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="editNewPassword" data-i18n="newPasswordLbl">New Password</label>
+            <input type="password" id="editNewPassword" class="text-input btn-full" minlength="6" placeholder="Min 6 characters" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editConfirmPassword" data-i18n="confirmPasswordLbl">Confirm New Password</label>
+            <input type="password" id="editConfirmPassword" class="text-input btn-full" minlength="6" placeholder="Repeat new password" />
+          </div>
+        </div>
+
+        <div class="card-actions" style="margin-top: 14px;">
+          <button type="button" class="btn btn-ghost" style="flex: 1;" onclick="closeEditAccountModal()" data-i18n="cancelBtn">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-lime" style="flex: 2;" data-i18n="saveAccountBtn">
+            Save Account Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Request / Challenge Match Modal -->
+  <div class="modal-backdrop" id="requestModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="reqModalTitle">Send Match Request</div>
+        <button type="button" class="close-btn" onclick="closeRequestModal()" aria-label="Close">×</button>
+      </div>
+      <form onsubmit="submitMatchRequest(event)">
+        <div class="form-group">
+          <label class="form-label" for="reqFormat">Court / Match Setup</label>
+          <select id="reqFormat" class="select-input btn-full">
+            <option value="Public Court • Singles Challenge">Public / Club Court • Singles Challenge</option>
+            <option value="Public Court • Doubles">Public / Club Court • Doubles</option>
+            <option value="Private Court / Opponent Only">Private Court / Opponent Only</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reqTime">Preferred Window</label>
+          <input type="text" id="reqTime" class="text-input btn-full" value="Tomorrow • 05:00 PM – 06:00 PM" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reqNote">Match Note</label>
+          <input type="text" id="reqNote" class="text-input btn-full" placeholder="e.g., Bringing fresh balls, preferred time..." />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">⚡ Send Request</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Direct Chat Drawer Modal -->
+  <div class="modal-backdrop" id="chatDrawerModal" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 520px;">
+      <div class="modal-header">
+        <div class="modal-title" id="drawerChatTitle">Direct Chat</div>
+        <button type="button" class="close-btn" onclick="closeChatDrawerModal()" aria-label="Close">×</button>
+      </div>
+      <div id="drawerFriendChips" class="tags-row" style="margin-bottom: 10px;"></div>
+      <div class="chat-messages" id="drawerChatMessages" style="height: 240px;"></div>
+      <form class="chat-form" onsubmit="sendDrawerChatMessage(event)">
+        <input type="text" id="drawerChatInput" class="text-input" style="flex: 1;" placeholder="Message your friend..." />
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Post-Match Score Logger Modal -->
+  <div class="modal-backdrop" id="scoreModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="scoreModalTitle">🎾 Log Match Score</div>
+        <button type="button" class="close-btn" onclick="closeScoreModal()" aria-label="Close">×</button>
+      </div>
+      <form onsubmit="submitMatchScore(event)">
+        <div class="form-group">
+          <label class="form-label" for="matchScoreInput">Final Set Score (e.g., 6-4, 7-5)</label>
+          <input type="text" id="matchScoreInput" class="text-input btn-full" required placeholder="6-4, 6-3" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="matchWinnerSelect">Match Outcome</label>
+          <select id="matchWinnerSelect" class="select-input btn-full">
+            <option value="Won">I Won the Match 🏆</option>
+            <option value="Opponent Won">Partner / Opponent Won</option>
+            <option value="Friendly Rally">Friendly Rally / Unfinished Set</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-lime btn-full">Save Score to Match Card</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Real Multi-Step Payment Verification & Settlement Modal -->
+  <div class="modal-backdrop" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="checkoutTitle">Payment Verification &amp; Settlement (Egypt)</div>
+        <button type="button" class="close-btn" onclick="closeCheckoutModal()" aria-label="Close">×</button>
+      </div>
+
+      <div id="checkoutDetails" class="summary-box" style="margin-bottom: 12px;"></div>
+
+      <div class="pay-methods" id="payMethodSelector">
+        <div class="pay-opt active" data-method="InstaPay" onclick="selectPayMethod('InstaPay')">⚡ InstaPay</div>
+        <div class="pay-opt" data-method="Card / Meeza" onclick="selectPayMethod('Card / Meeza')">💳 Card / Meeza</div>
+        <div class="pay-opt" data-method="Apple Pay" onclick="selectPayMethod('Apple Pay')"> Apple Pay</div>
+      </div>
+
+      <div class="auth-error-box" id="paymentErrorBox" role="alert"></div>
+
+      <div id="paymentFieldsBox" class="summary-box" style="margin-bottom: 12px;"></div>
+
+      <!-- Verification / Settlement Stage Panel -->
+      <div id="paymentVerificationStage" class="verify-stage-box" style="display: none;"></div>
+
+      <div class="card-actions" id="paymentActionButtons">
+        <button type="button" class="btn btn-ghost" style="flex: 1;" onclick="closeCheckoutModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" style="flex: 2;" id="initiatePaymentBtn" onclick="initiatePaymentVerification()">
+          Authorize &amp; Verify Payment
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upcoming Match Alert Popup Modal -->
+  <div class="modal-backdrop" id="upcomingMatchModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="upcomingModalTitle" data-i18n="upcomingModalTitle">⚡ Upcoming Locked Match</div>
+        <button type="button" class="close-btn" onclick="closeUpcomingMatchPopup()" aria-label="Close">×</button>
+      </div>
+
+      <div id="upcomingMatchBody"></div>
+
+      <div class="card-actions" style="margin-top: 14px;">
+        <button type="button" class="btn btn-ghost" id="upcomingViewPassBtn" onclick="goToLockedPassFromPopup()" data-i18n="viewDeskPassBtn">
+          View Desk Pass
+        </button>
+        <button type="button" class="btn btn-primary" onclick="closeUpcomingMatchPopup()" data-i18n="gotItBtn">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Real Egyptian tennis clubs & academies across Cairo, Giza & Alexandria
+    const VENUES = [
+      { id: "v1", name: "The Field Maadi", area: "Maadi", surface: "Clay & Hard", hourlyRate: 140 },
+      { id: "v2", name: "Tyche Tennis Academy", area: "Maadi", surface: "Clay", hourlyRate: 150 },
+      { id: "v3", name: "Club 7 — Degla Maadi", area: "Maadi", surface: "Hard / Acrylic", hourlyRate: 160 },
+      { id: "v4", name: "Wadi Degla Club", area: "Maadi", surface: "Clay & Hard", hourlyRate: 170 },
+      { id: "v5", name: "Gezira Sporting Club", area: "Zamalek", surface: "Clay", hourlyRate: 180 },
+      { id: "v6", name: "نادي التوفيقية للتنس (Tawfikiya)", area: "Mohandessin", surface: "Clay", hourlyRate: 155 },
+      { id: "v7", name: "Al Ahly Sporting Club", area: "Zamalek", surface: "Clay & Hard", hourlyRate: 165 },
+      { id: "v8", name: "Heliopolis Sporting Club", area: "New Cairo", surface: "Clay", hourlyRate: 170 },
+      { id: "v9", name: "Club 7 — Kattameya Hills", area: "New Cairo", surface: "Hard / Acrylic", hourlyRate: 165 },
+      { id: "v10", name: "Seasons Country Club", area: "New Cairo", surface: "Clay & Hard", hourlyRate: 155 },
+      { id: "v16", name: "Al Zohour Sporting Club", area: "New Cairo", surface: "Clay & Hard", hourlyRate: 160 },
+      { id: "v17", name: "Smash Sporting Club", area: "New Cairo", surface: "Hard / Acrylic", hourlyRate: 175 },
+      { id: "v11", name: "New Giza Sports Club", area: "Sheikh Zayed", surface: "Clay & Hard", hourlyRate: 210 },
+      { id: "v12", name: "Palm Hills Club", area: "Sheikh Zayed", surface: "Clay", hourlyRate: 220 },
+      { id: "v13", name: "Advantage Tennis Academy", area: "Sheikh Zayed", surface: "Clay & Hard", hourlyRate: 190 },
+      { id: "v14", name: "Smouha Sporting Club", area: "Alexandria", surface: "Hard / Acrylic", hourlyRate: 140 },
+      { id: "v15", name: "Alexandria Sporting Club", area: "Alexandria", surface: "Clay", hourlyRate: 150 }
+    ];
+
+    const STANDARD_SLOTS = [
+      { hour: 9, label: "09:00 AM", val: "09|09:00 AM" },
+      { hour: 11, label: "11:00 AM", val: "11|11:00 AM" },
+      { hour: 15, label: "03:00 PM", val: "15|03:00 PM" },
+      { hour: 17, label: "05:00 PM", val: "17|05:00 PM" },
+      { hour: 19, label: "07:00 PM", val: "19|07:00 PM" },
+      { hour: 20, label: "08:00 PM", val: "20|08:00 PM" }
+    ];
+
+    const I18N = {
+      en: {
+        brandSub: "Cairo & Egypt Tennis Radar",
+        entryTitle: "Enter CourtLock",
+        entrySub: "Create your real player account or sign in to appear on the radar, add friends, chat, and lock courts—or open Watch-Only Preview.",
+        createAccountTab: "Create Account",
+        signInTab: "Sign In",
+        rememberedAccountsLbl: "🔐 REMEMBERED ACCOUNTS (PASSWORD REQUIRED)",
+        tapToSelectLbl: "Tap to fill ID",
+        firstNameLbl: "First Name",
+        familyNameLbl: "Family / Full Name",
+        ageLbl: "Age",
+        genderLbl: "Gender",
+        areaLbl: "Area",
+        phoneLbl: "Phone Number",
+        emailLbl: "Email",
+        passwordLbl: "Password",
+        homeClubLbl: "Home Club / Court",
+        loginIdLbl: "Email or Phone Number",
+        selectGenderOpt: "Select...",
+        genderMale: "Male",
+        genderFemale: "Female",
+        rankLbl: "Rank / UTR / Level",
+        optionalTag: "(Optional)",
+        createAccountSubmit: "Create Account & Enter",
+        signInSubmit: "Sign In to CourtLock",
+        skipTitle: "Watch-Only Preview",
+        skipDesc: "Browse live radar, courts, and passes read-only without interacting or locking matches.",
+        skipBtn: "Watch-Only Preview",
+        switchAccountHint: "Account",
+        editAccountBtn: "✏️ Edit Account",
+        editAccountTitle: "✏️ Edit Account & Security",
+        changePasswordSection: "🔐 Change Password (Optional)",
+        currentPasswordLbl: "Current Password",
+        newPasswordLbl: "New Password",
+        confirmPasswordLbl: "Confirm New Password",
+        cancelBtn: "Cancel",
+        saveAccountBtn: "Save Account Changes",
+        watchOnlyBanner: "👁 Watch-Only Preview: Browsing in preview mode. Create an account or sign in to appear on the radar, add friends, chat, or lock matches.",
+        accountActionBtn: "Sign In / Create Account",
+        signOutBtn: "Sign Out",
+        upcomingBtn: "⏰ Upcoming Match",
+        upcomingModalTitle: "⚡ Upcoming Locked Match",
+        viewDeskPassBtn: "View Desk Pass",
+        gotItBtn: "Got It",
+        heroBadge: "⚡ LIVE EGYPT TENNIS RADAR • INSTANT COURT LOCK",
+        heroTitle: "Show Up. <span>Lock the Court.</span> Own Every Rally.",
+        heroDesc: "Connect with real tennis players across Maadi, Zamalek, Mohandessin, New Cairo, Sheikh Zayed, and Alexandria, or match for private courts—with 30 EGP/hr public court fees and 15 EGP/hr private match fees.",
+        statFee: "Public / Private Fee per Hr",
+        statCancel: "Late Cancel Fee (< 3h)",
+        statPasses: "Gold Mo / Diamond Yr (EGP)",
+        policyTitle: "🛡️ 3-Hour Cancellation & Court Rules",
+        policyRule1: "Free cancellation if cancelled <strong>more than 3 hours</strong> before scheduled start.",
+        policyRule2: "Public courts carry a <strong>30 EGP/hr</strong> fee; private-court matches carry a <strong>15 EGP/hr</strong> fee (waived on active passes).",
+        policyRule3: "Add a player or send a <strong>Request</strong> first, and show your <strong>Desk Pass</strong> at partnered courts.",
+        policyPenalty: "⚠️ Cancelling within 3 hours of match start triggers a 50 EGP cancellation fee.",
+        tabRadar: "Player Radar & Chat",
+        tabRequests: "Match Requests",
+        tabBook: "Book & Lock Court",
+        tabPasses: "Passes & Perks",
+        allAreas: "All Areas",
+        allLevels: "All Levels",
+        friendsChatTitle: "💬 Friends & Direct Chat",
+        yourFriendsLbl: "YOUR ADDED FRIENDS",
+        sendBtn: "Send",
+        incomingReqTitle: "📥 Incoming Match Requests",
+        incomingReqDesc: "Incoming match requests from players on CourtLock appear here.",
+        outgoingReqTitle: "📤 Outgoing Match Requests",
+        outgoingReqDesc: "Track or cancel match requests you send to players.",
+        bookCourtTitle: "🏟️ Lock Match & Court",
+        courtModeLbl: "Court Type",
+        publicCourtOpt: "Public / Club Court (30 EGP/hr fee)",
+        privateCourtOpt: "Private Court / Opponent Only (15 EGP/hr fee)",
+        venueSearchLbl: "Search Club / Academy",
+        surfaceFilterLbl: "Court Surface",
+        allSurfacesOpt: "All Surfaces",
+        selectVenueLbl: "Select Club / Court",
+        privateLocLbl: "Private Court / Opponent Note (Optional)",
+        selectPartnerLbl: "Match Partner",
+        dateLbl: "Date",
+        splitLbl: "Payment Split",
+        split50: "50 / 50 Split With Partner",
+        split100: "Pay 100% Yourself",
+        courtSubtotalLbl: "Court Rental Subtotal",
+        yourShareLbl: "Your Share To Lock Now",
+        proceedPayBtn: "Proceed to Verify & Lock Court",
+        myBookingsTitle: "🔒 My Locked Matches & Desk Passes",
+        myBookingsDesc: "Only payment-verified matches are locked. Toggle Desk Pass for check-in, log set scores, or cancel (< 3 hours before start = 50 EGP cancellation fee)."
+      },
+      ar: {
+        brandSub: "رادار التنس وحجز الملاعب في مصر",
+        entryTitle: "الدخول إلى كورت لوك",
+        entrySub: "أنشئ حسابك الحقيقي أو سجل الدخول لتظهر على الرادار وتضيف الأصدقاء وتدردش وتحجز الملاعب، أو افتح معاينة المشاهدة فقط.",
+        createAccountTab: "إنشاء حساب",
+        signInTab: "تسجيل الدخول",
+        rememberedAccountsLbl: "🔐 الحسابات المحفوظة (كلمة المرور مطلوبة)",
+        tapToSelectLbl: "اضغط لتعبئة المعرف",
+        firstNameLbl: "الاسم الأول",
+        familyNameLbl: "اسم العائلة / الاسم الكامل",
+        ageLbl: "العمر",
+        genderLbl: "النوع",
+        areaLbl: "المنطقة",
+        phoneLbl: "رقم الهاتف",
+        emailLbl: "البريد الإلكتروني",
+        passwordLbl: "كلمة المرور",
+        homeClubLbl: "النادي / الملعب الأساسي",
+        loginIdLbl: "البريد الإلكتروني أو رقم الهاتف",
+        selectGenderOpt: "اختر...",
+        genderMale: "ذكر",
+        genderFemale: "أنثى",
+        rankLbl: "التصنيف / UTR / المستوى",
+        optionalTag: "(اختياري)",
+        createAccountSubmit: "إنشاء الحساب والدخول",
+        signInSubmit: "دخول إلى كورت لوك",
+        skipTitle: "معاينة المشاهدة فقط",
+        skipDesc: "تصفح الرادار والملاعب والباقات للقراءة فقط دون تفاعل أو قفل ماتشات.",
+        skipBtn: "معاينة المشاهدة فقط",
+        switchAccountHint: "الحساب",
+        editAccountBtn: "✏️ تعديل الحساب",
+        editAccountTitle: "✏️ تعديل الحساب وكلمة المرور",
+        changePasswordSection: "🔐 تغيير كلمة المرور (اختياري)",
+        currentPasswordLbl: "كلمة المرور الحالية",
+        newPasswordLbl: "كلمة المرور الجديدة",
+        confirmPasswordLbl: "تأكيد كلمة المرور الجديدة",
+        cancelBtn: "إلغاء",
+        saveAccountBtn: "حفظ تعديلات الحساب",
+        watchOnlyBanner: "👁 معاينة المشاهدة فقط: تتصفح في وضع المعاينة. أنشئ حساباً أو سجل الدخول للظهور على الرادار وإضافة الأصدقاء وحجز الملاعب.",
+        accountActionBtn: "دخول / إنشاء حساب",
+        signOutBtn: "خروج",
+        upcomingBtn: "⏰ ماتش قادم",
+        upcomingModalTitle: "⚡ ماتش مؤكد قادم",
+        viewDeskPassBtn: "عرض باس الملعب",
+        gotItBtn: "حسناً",
+        heroBadge: "⚡ رادار التنس في مصر • قفل فوري للملاعب",
+        heroTitle: "انزل الملعب. <span>اقفل الماتش.</span> اكسب كل نقطة.",
+        heroDesc: "تواصل مع لاعبي التنس الحقيقيين في المعادي والزمالك والمهندسين والتجمع والشيخ زايد والإسكندرية، أو العب على ملاعب خاصة برسوم ٣٠ جنيه/ساعة للملاعب العامة و١٥ جنيه/ساعة للملاعب الخاصة.",
+        statFee: "رسوم عام / خاص للساعة",
+        statCancel: "إلغاء متأخر (< ٣ ساعات)",
+        statPasses: "جولد شهري / دايموند سنوي",
+        policyTitle: "🛡️ قواعد الإلغاء خلال ٣ ساعات والملاعب",
+        policyRule1: "إلغاء مجاني إذا تم <strong>قبل موعد الماتش بأكثر من ٣ ساعات</strong>.",
+        policyRule2: "رسوم الملاعب العامة <strong>٣٠ جنيه/ساعة</strong> والملاعب الخاصة <strong>١٥ جنيه/ساعة</strong> (معفاة مع الباقات).",
+        policyRule3: "أضف اللاعب كصديق أو أرسل <strong>طلب لعب</strong> أولاً، وأبرز <strong>باس الملعب</strong> عند الوصول.",
+        policyPenalty: "⚠️ الإلغاء خلال ٣ ساعات من موعد الماتش يترتب عليه رسوم إلغاء ٥٠ جنيه.",
+        tabRadar: "رادار اللاعبين والشات",
+        tabRequests: "طلبات اللعب",
+        tabBook: "حجز وقفل ملعب",
+        tabPasses: "الباقات والمزايا",
+        allAreas: "كل المناطق",
+        allLevels: "كل المستويات",
+        friendsChatTitle: "💬 الأصدقاء والشات المباشر",
+        yourFriendsLbl: "الأصدقاء المضافون",
+        sendBtn: "إرسال",
+        incomingReqTitle: "📥 طلبات اللعب الواردة",
+        incomingReqDesc: "طلبات اللعب الواردة من اللاعبين الحقيقيين تظهر هنا.",
+        outgoingReqTitle: "📤 طلبات اللعب المرسلة",
+        outgoingReqDesc: "تابع أو ألغِ طلبات اللعب التي أرسلتها للاعبين.",
+        bookCourtTitle: "🏟️ قفل الماتش والملعب",
+        courtModeLbl: "نوع الملعب",
+        publicCourtOpt: "ملعب عام / نادي (رسوم ٣٠ جنيه/ساعة)",
+        privateCourtOpt: "ملعب خاص / منافس فقط (رسوم ١٥ جنيه/ساعة)",
+        venueSearchLbl: "ابحث عن نادي أو أكاديمية",
+        surfaceFilterLbl: "أرضية الملعب",
+        allSurfacesOpt: "كل الأرضيات",
+        selectVenueLbl: "اختر النادي / الملعب",
+        privateLocLbl: "ملاحظة ملعب خاص / منافس (اختياري)",
+        selectPartnerLbl: "شريك الماتش",
+        dateLbl: "التاريخ",
+        splitLbl: "تقسيم الدفع",
+        split50: "تقسيم ٥٠ / ٥٠ مع الشريك",
+        split100: "دفع ١٠٠٪ بنفسك",
+        courtSubtotalLbl: "إجمالي إيجار الملعب",
+        yourShareLbl: "حصتك للقفل الآن",
+        proceedPayBtn: "متابعة للتحقق وقفل الملعب",
+        myBookingsTitle: "🔒 ماتشاتي المقفولة وباس الملعب",
+        myBookingsDesc: "يتم قفل الماتش فقط بعد التحقق من الدفع. اعرض باس الملعب للتشييك أو سجل نتيجة الماتش أو ألغِ الحجز (أقل من ٣ ساعات = رسوم إلغاء ٥٠ جنيه)."
+      }
+    };
+
+    const STORAGE_KEYS = {
+      ACCOUNTS: "courtlock_accounts_v1",
+      SHARED_RADAR: "courtlock_shared_radar_v1",
+      SESSION: "courtlock_active_session_v1",
+      REMEMBERED_USERS: "courtlock_remembered_users_v1",
+      USER_DATA_MAP: "courtlock_user_data_v2",
+      GLOBAL_LOCKED_SLOTS: "courtlock_locked_slots_v2"
+    };
+
+    const state = {
+      lang: "en",
+      authMode: "watch_only",
+      selectedRememberedId: null,
+      radarPlayers: [],
+      user: {
+        id: null,
+        firstName: "Guest",
+        familyName: "",
+        fullName: "Watch Only",
+        age: null,
+        gender: "",
+        area: "Maadi",
+        club: "",
+        phone: "",
+        email: "",
+        rank: "",
+        pass: "FREE"
+      },
+      areaFilter: "ALL",
+      friends: [],
+      activeFriendId: null,
+      chats: {},
+      incomingRequests: [],
+      outgoingRequests: [],
+      bookings: [],
+      expandedPassId: null,
+      upcomingPopupShownForId: null,
+      pendingTargetPlayer: null,
+      scoreTargetBookingId: null,
+      checkoutContext: null,
+      selectedPayMethod: "InstaPay",
+      paymentState: {
+        stage: "IDLE",
+        txRef: "",
+        detailSummary: "",
+        failureReason: "",
+        settledAt: ""
+      }
+    };
+
+    function getTomorrowISO() {
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const y = tomorrow.getFullYear();
+      const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
+      const d = String(tomorrow.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function isPlaceholderOrTestEntry(entry) {
+      if (!entry) return true;
+      const combined = [
+        entry.id || "",
+        entry.firstName || "",
+        entry.familyName || "",
+        entry.fullName || "",
+        entry.name || "",
+        entry.email || "",
+        entry.phone || ""
+      ]
+        .join(" ")
+        .trim()
+        .toLowerCase();
+
+      if (!combined) return true;
+      const tokens = combined.split(/[\s@._+-]+/).filter(Boolean);
+      const hasTripleA = tokens.includes("aaa") || /^a{3,}$/i.test((entry.fullName || entry.name || entry.firstName || "").trim());
+      const hasFakeBotWord = /\b(bot|fake|testuser|dummy|placeholder)\b/i.test(combined);
+      return hasTripleA || hasFakeBotWord;
+    }
+
+    function purgePlaceholderEntriesOnLoad() {
+      try {
+        const rawAcc = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
+        if (rawAcc) {
+          const parsed = JSON.parse(rawAcc);
+          const cleaned = Array.isArray(parsed) ? parsed.filter((item) => !isPlaceholderOrTestEntry(item)) : [];
+          localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(cleaned));
+        } else {
+          localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify([]));
+        }
+      } catch (err) {
+        localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify([]));
+      }
+
+      try {
+        const rawRem = localStorage.getItem(STORAGE_KEYS.REMEMBERED_USERS);
+        if (rawRem) {
+          const parsed = JSON.parse(rawRem);
+          const cleaned = Array.isArray(parsed) ? parsed.filter((item) => !isPlaceholderOrTestEntry(item)) : [];
+          localStorage.setItem(STORAGE_KEYS.REMEMBERED_USERS, JSON.stringify(cleaned));
+        }
+      } catch (err) {}
+
+      try {
+        const rawRadar = localStorage.getItem(STORAGE_KEYS.SHARED_RADAR);
+        if (rawRadar) {
+          const parsed = JSON.parse(rawRadar);
+          const cleaned = Array.isArray(parsed) ? parsed.filter((item) => !isPlaceholderOrTestEntry(item)) : [];
+          localStorage.setItem(STORAGE_KEYS.SHARED_RADAR, JSON.stringify(cleaned));
+        }
+      } catch (err) {}
+
+      try {
+        const rawSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+        if (rawSession) {
+          const parsed = JSON.parse(rawSession);
+          if (isPlaceholderOrTestEntry(parsed)) {
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+          }
+        }
+      } catch (err) {}
+    }
+
+    function loadUserDataMap() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.USER_DATA_MAP);
+        return raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function saveUserDataMap(map) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.USER_DATA_MAP, JSON.stringify(map));
+      } catch (err) {}
+    }
+
+    function saveCurrentUserActivity() {
+      if (state.authMode !== "authenticated" || !state.user.id) return;
+      const map = loadUserDataMap();
+      map[state.user.id] = {
+        friends: state.friends,
+        activeFriendId: state.activeFriendId,
+        chats: state.chats,
+        incomingRequests: state.incomingRequests,
+        outgoingRequests: state.outgoingRequests,
+        bookings: state.bookings
+      };
+      saveUserDataMap(map);
+    }
+
+    function loadActivityForUser(userId) {
+      const map = loadUserDataMap();
+      const record = map[userId] || {};
+      state.friends = Array.isArray(record.friends) ? record.friends : [];
+      state.activeFriendId = record.activeFriendId || (state.friends[0] || null);
+      state.chats = record.chats && typeof record.chats === "object" ? record.chats : {};
+      state.incomingRequests = Array.isArray(record.incomingRequests) ? record.incomingRequests : [];
+      state.outgoingRequests = Array.isArray(record.outgoingRequests) ? record.outgoingRequests : [];
+      state.bookings = Array.isArray(record.bookings) ? record.bookings : [];
+    }
+
+    function loadGlobalLockedSlots() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.GLOBAL_LOCKED_SLOTS);
+        return raw ? JSON.parse(raw) : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveGlobalLockedSlots(slots) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.GLOBAL_LOCKED_SLOTS, JSON.stringify(slots));
+      } catch (err) {}
+    }
+
+    function registerGlobalLockedSlot(venueId, date, startHour, hours, bookingId) {
+      const slots = loadGlobalLockedSlots();
+      for (let h = 0; h < hours; h++) {
+        slots.push({
+          venueId,
+          date,
+          hour: startHour + h,
+          bookingId
+        });
+      }
+      saveGlobalLockedSlots(slots);
+    }
+
+    function releaseGlobalLockedSlot(bookingId) {
+      const slots = loadGlobalLockedSlots().filter((s) => s.bookingId !== bookingId);
+      saveGlobalLockedSlots(slots);
+    }
+
+    function isSlotBooked(venueId, date, hour) {
+      const slots = loadGlobalLockedSlots();
+      return slots.some((s) => s.venueId === venueId && s.date === date && s.hour === hour);
+    }
+
+    function normalizePhone(val) {
+      return (val || "").replace(/[^\d+]/g, "").trim();
+    }
+
+    function normalizeEmail(val) {
+      return (val || "").trim().toLowerCase();
+    }
+
+    function buildRadarProfileFromAccount(acc) {
+      const firstName = acc.firstName || (acc.fullName || "Player").split(/\s+/)[0];
+      const familyName = acc.familyName || (acc.fullName || "").split(/\s+/).slice(1).join(" ");
+      const fullName = acc.fullName || `${firstName} ${familyName}`.trim();
+      const initials =
+        `${firstName.charAt(0)}${familyName.charAt(0)}`.toUpperCase() ||
+        firstName.slice(0, 2).toUpperCase();
+      const parsedRank = (acc.rank || "").trim();
+      const inferredLevel = /adv|7\.|8\.|9\.|pro|elite/i.test(parsedRank)
+        ? "Advanced"
+        : /beg|1\.|2\.|3\./i.test(parsedRank)
+          ? "Beginner"
+          : "Intermediate";
+
+      const styles = [];
+      if (acc.pass === "DIAMOND") styles.push("Diamond Elite");
+      else if (acc.pass === "GOLD") styles.push("Pro Gold");
+      else styles.push("Active Player");
+      if (acc.gender) styles.push(acc.gender);
+      if (acc.area) styles.push(acc.area);
+
+      return {
+        id: acc.id,
+        name: fullName,
+        initials,
+        area: acc.area || "Maadi",
+        club: acc.club || "CourtLock Member",
+        surface: "Clay & Hard",
+        level: inferredLevel,
+        utr: parsedRank || "Open Level",
+        gender: acc.gender || "",
+        age: acc.age || null,
+        online: true,
+        styles
+      };
+    }
+
+    function loadAccountsStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify([]));
+          return [];
+        }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter((item) => !isPlaceholderOrTestEntry(item));
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveAccountsStorage(accounts) {
+      try {
+        const clean = Array.isArray(accounts)
+          ? accounts.filter((item) => !isPlaceholderOrTestEntry(item))
+          : [];
+        localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(clean));
+      } catch (err) {}
+    }
+
+    function loadRememberedUsers() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.REMEMBERED_USERS);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter((item) => !isPlaceholderOrTestEntry(item));
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function upsertRememberedUser(accountObj) {
+      if (!accountObj || isPlaceholderOrTestEntry(accountObj)) return;
+      try {
+        const current = loadRememberedUsers();
+        const entry = {
+          id: accountObj.id,
+          fullName: accountObj.fullName,
+          phone: accountObj.phone || "",
+          email: accountObj.email || "",
+          area: accountObj.area || "Maadi",
+          pass: accountObj.pass || "FREE",
+          lastSignedInAt: new Date().toISOString()
+        };
+        const filtered = current.filter(
+          (item) =>
+            item.id !== entry.id &&
+            !(entry.phone && normalizePhone(item.phone) === normalizePhone(entry.phone)) &&
+            !(entry.email && normalizeEmail(item.email) === normalizeEmail(entry.email))
+        );
+        const updated = [entry, ...filtered].slice(0, 6);
+        localStorage.setItem(STORAGE_KEYS.REMEMBERED_USERS, JSON.stringify(updated));
+        renderRememberedAccounts();
+      } catch (err) {}
+    }
+
+    function renderRememberedAccounts() {
+      const box = document.getElementById("rememberedAccountsBox");
+      const listEl = document.getElementById("rememberedAccountsList");
+      if (!box || !listEl) return;
+
+      const accounts = loadAccountsStorage();
+      const remembered = loadRememberedUsers().filter((rem) =>
+        accounts.some(
+          (acc) =>
+            acc.id === rem.id ||
+            (rem.phone && normalizePhone(acc.phone) === normalizePhone(rem.phone)) ||
+            (rem.email && normalizeEmail(acc.email) === normalizeEmail(rem.email))
+        )
+      );
+
+      if (!remembered.length) {
+        box.style.display = "none";
+        listEl.innerHTML = "";
+        return;
+      }
+
+      box.style.display = "block";
+      listEl.innerHTML = remembered
+        .map((rem) => {
+          const idLabel = rem.phone || rem.email || "";
+          const isSelected = state.selectedRememberedId === rem.id;
+          return `
+            <button
+              type="button"
+              class="remembered-chip ${isSelected ? "selected" : ""}"
+              onclick="selectRememberedAccount('${rem.id}')"
+              title="Fill ${rem.fullName} and enter your created password"
+            >
+              <span>${rem.fullName}</span>
+              <span class="remembered-chip-sub">${idLabel}</span>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    function selectRememberedAccount(accountId) {
+      const remembered = loadRememberedUsers();
+      const target = remembered.find((r) => r.id === accountId);
+      if (!target) return;
+
+      state.selectedRememberedId = target.id;
+      const idInput = document.getElementById("loginIdentifier");
+      const pwInput = document.getElementById("loginPassword");
+      if (idInput) {
+        idInput.value = target.phone || target.email || "";
+      }
+      if (pwInput) {
+        pwInput.value = "";
+        pwInput.focus();
+      }
+      clearSigninError();
+      renderRememberedAccounts();
+    }
+
+    function syncAccountsToRadar() {
+      const accounts = loadAccountsStorage();
+      const profiles = accounts.map((acc) => buildRadarProfileFromAccount(acc));
+      state.radarPlayers = profiles;
+      try {
+        localStorage.setItem(STORAGE_KEYS.SHARED_RADAR, JSON.stringify(profiles));
+      } catch (err) {}
+      const countEl = document.getElementById("radarCount");
+      if (countEl) countEl.textContent = String(profiles.length);
+    }
+
+    function setSigninError(htmlMessage) {
+      const box = document.getElementById("signinErrorBox");
+      if (!box) return;
+      box.innerHTML = htmlMessage;
+      box.classList.add("visible");
+    }
+
+    function clearSigninError() {
+      const box = document.getElementById("signinErrorBox");
+      if (!box) return;
+      box.innerHTML = "";
+      box.classList.remove("visible");
+    }
+
+    function setEditAccountError(msg) {
+      const box = document.getElementById("editAccountErrorBox");
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.add("visible");
+    }
+
+    function clearEditAccountError() {
+      const box = document.getElementById("editAccountErrorBox");
+      if (!box) return;
+      box.textContent = "";
+      box.classList.remove("visible");
+    }
+
+    function persistSessionForUser(accountObj) {
+      if (!accountObj || isPlaceholderOrTestEntry(accountObj)) return null;
+      const sessionPayload = {
+        id: accountObj.id,
+        firstName: accountObj.firstName,
+        familyName: accountObj.familyName,
+        fullName: accountObj.fullName,
+        age: accountObj.age ?? null,
+        gender: accountObj.gender || "",
+        area: accountObj.area || "Maadi",
+        club: accountObj.club || "",
+        phone: accountObj.phone || "",
+        email: accountObj.email || "",
+        rank: accountObj.rank || "",
+        pass: accountObj.pass || "FREE",
+        signedInAt: new Date().toISOString()
+      };
+      try {
+        localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionPayload));
+      } catch (err) {}
+      upsertRememberedUser(sessionPayload);
+      return sessionPayload;
+    }
+
+    function restoreSessionIfExists() {
+      purgePlaceholderEntriesOnLoad();
+      syncAccountsToRadar();
+      renderRememberedAccounts();
+      try {
+        const rawSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+        if (!rawSession) return false;
+        const session = JSON.parse(rawSession);
+        if (!session || !session.fullName || isPlaceholderOrTestEntry(session)) {
+          localStorage.removeItem(STORAGE_KEYS.SESSION);
+          return false;
+        }
+
+        const accounts = loadAccountsStorage();
+        const matchedAccount = accounts.find(
+          (a) =>
+            a.id === session.id ||
+            (session.email && normalizeEmail(a.email) === normalizeEmail(session.email)) ||
+            (session.phone && normalizePhone(a.phone) === normalizePhone(session.phone))
+        );
+
+        const activeUser = matchedAccount
+          ? { ...matchedAccount, pass: matchedAccount.pass || session.pass || "FREE" }
+          : session;
+
+        state.authMode = "authenticated";
+        state.user = {
+          id: activeUser.id,
+          firstName: activeUser.firstName || activeUser.fullName.split(/\s+/)[0],
+          familyName: activeUser.familyName || "",
+          fullName: activeUser.fullName,
+          age: activeUser.age ?? null,
+          gender: activeUser.gender || "",
+          area: activeUser.area || "Maadi",
+          club: activeUser.club || "",
+          phone: activeUser.phone || "",
+          email: activeUser.email || "",
+          rank: activeUser.rank || "",
+          pass: activeUser.pass || "FREE"
+        };
+
+        loadActivityForUser(state.user.id);
+        document.getElementById("entryGate").classList.add("hidden");
+        document.getElementById("watchOnlyBanner").classList.remove("visible");
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function signOutAccount() {
+      saveCurrentUserActivity();
+      try {
+        localStorage.removeItem(STORAGE_KEYS.SESSION);
+      } catch (err) {}
+      state.authMode = "watch_only";
+      state.friends = [];
+      state.activeFriendId = null;
+      state.chats = {};
+      state.incomingRequests = [];
+      state.outgoingRequests = [];
+      state.bookings = [];
+      state.user = {
+        id: null,
+        firstName: "Guest",
+        familyName: "",
+        fullName: state.lang === "ar" ? "مشاهدة فقط" : "Watch Only",
+        age: null,
+        gender: "",
+        area: "Maadi",
+        club: "",
+        phone: "",
+        email: "",
+        rank: "",
+        pass: "FREE"
+      };
+      closeEditAccountModal();
+      updateHeaderAccountUI();
+      updateProZoneUI();
+      renderPlayers();
+      renderFriendChips();
+      renderChat();
+      renderRequests();
+      renderBookings();
+      populatePartners();
+      clearSigninError();
+      switchAuthMode("signin");
+      openEntryGate();
+      showToast(
+        state.lang === "ar"
+          ? "تم تسجيل الخروج بنجاح"
+          : "Signed out of your CourtLock session"
+      );
+    }
+
+    function updatePrimeCountdown() {
+      const el = document.getElementById("matchCountdownTimer");
+      if (!el) return;
+      const now = new Date();
+      const target = new Date(now);
+      target.setHours(17, 0, 0, 0);
+      if (now >= target) {
+        target.setDate(target.getDate() + 1);
+      }
+      const diff = Math.max(0, target - now);
+      const hrs = String(Math.floor(diff / 3600000)).padStart(2, "0");
+      const mins = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
+      const secs = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
+      el.textContent = `${hrs}:${mins}:${secs}`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.remove("show"), 3400);
+    }
+
+    function setLanguage(lang) {
+      state.lang = lang;
+      document.body.dir = lang === "ar" ? "rtl" : "ltr";
+      document.documentElement.lang = lang;
+
+      ["langEnBtn", "entryLangEnBtn"].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle("active", lang === "en");
+      });
+      ["langArBtn", "entryLangArBtn"].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle("active", lang === "ar");
+      });
+
+      const dict = I18N[lang] || I18N.en;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) {
+          el.innerHTML = dict[key];
+        }
+      });
+
+      const countdownLbl = document.getElementById("countdownLabel");
+      if (countdownLbl) {
+        countdownLbl.textContent =
+          lang === "ar"
+            ? "🎾 نافذة ماتشات الذروة (٠٥:٠٠ مساءً بتوقيت مصر)"
+            : "🎾 Prime Court Match Window (05:00 PM EET)";
+      }
+
+      updateHeaderAccountUI();
+      renderPlayers();
+      renderFriendChips();
+      renderChat();
+      renderRequests();
+      renderBookings();
+      updateBookingSummary();
+    }
+
+    function switchAuthMode(mode) {
+      const isRegister = mode === "register";
+      document.getElementById("modeRegisterBtn").classList.toggle("active", isRegister);
+      document.getElementById("modeSigninBtn").classList.toggle("active", !isRegister);
+      document.getElementById("registerForm").style.display = isRegister ? "block" : "none";
+      document.getElementById("signinForm").style.display = isRegister ? "none" : "block";
+      if (isRegister) {
+        clearSigninError();
+      } else {
+        renderRememberedAccounts();
+      }
+    }
+
+    function openEntryGate() {
+      clearSigninError();
+      renderRememberedAccounts();
+      const remembered = loadRememberedUsers();
+      const loginInput = document.getElementById("loginIdentifier");
+      if (remembered.length && loginInput && !loginInput.value) {
+        state.selectedRememberedId = remembered[0].id;
+        loginInput.value = remembered[0].phone || remembered[0].email || "";
+        renderRememberedAccounts();
+      }
+      document.getElementById("entryGate").classList.remove("hidden");
+    }
+
+    function handleHeaderChipClick() {
+      if (state.authMode === "authenticated") {
+        openEditAccountModal();
+      } else {
+        openEntryGate();
+      }
+    }
+
+    function enterWatchOnlyMode() {
+      state.authMode = "watch_only";
+      state.friends = [];
+      state.activeFriendId = null;
+      state.chats = {};
+      state.incomingRequests = [];
+      state.outgoingRequests = [];
+      state.bookings = [];
+      state.user = {
+        id: null,
+        firstName: "Guest",
+        familyName: "",
+        fullName: state.lang === "ar" ? "مشاهدة فقط" : "Watch Only",
+        age: null,
+        gender: "",
+        area: "Maadi",
+        club: "",
+        phone: "",
+        email: "",
+        rank: "",
+        pass: "FREE"
+      };
+      document.getElementById("entryGate").classList.add("hidden");
+      document.getElementById("watchOnlyBanner").classList.add("visible");
+      updateHeaderAccountUI();
+      updateProZoneUI();
+      renderPlayers();
+      renderFriendChips();
+      renderChat();
+      renderRequests();
+      renderBookings();
+      showToast(
+        state.lang === "ar"
+          ? "تم تفعيل وضع المشاهدة فقط"
+          : "Watch-Only Preview active"
+      );
+    }
+
+    function requireAccountForInteraction(actionLabel) {
+      if (state.authMode === "authenticated") return true;
+      showToast(
+        state.lang === "ar"
+          ? `يرجى إنشاء حساب أو تسجيل الدخول أولاً لـ ${actionLabel}`
+          : `Create an account or sign in to ${actionLabel}`
+      );
+      openEntryGate();
+      return false;
+    }
+
+    function handleCreateAccount(e) {
+      e.preventDefault();
+      try {
+        const firstName = document.getElementById("regFirstName").value.trim();
+        const familyName = document.getElementById("regFamilyName").value.trim();
+        const ageRaw = document.getElementById("regAge").value.trim();
+        const age = ageRaw ? Number(ageRaw) : null;
+        const gender = document.getElementById("regGender").value;
+        const area = document.getElementById("regArea").value || "Maadi";
+        const phone = document.getElementById("regPhone").value.trim();
+        const email = document.getElementById("regEmail").value.trim();
+        const password = document.getElementById("regPassword").value;
+        const rank = document.getElementById("regRank").value.trim();
+        const club = document.getElementById("regClub").value.trim();
+
+        const candidateEntry = { firstName, familyName, fullName: `${firstName} ${familyName}`.trim(), phone, email };
+        if (!firstName || !familyName || !phone || !password || isPlaceholderOrTestEntry(candidateEntry)) {
+          showToast(
+            state.lang === "ar"
+              ? "يرجى إدخال اسم حقيقي والهاتف وكلمة المرور"
+              : "Please enter a valid full name, phone number, and password"
+          );
+          return;
+        }
+
+        const accounts = loadAccountsStorage();
+        const normPhone = normalizePhone(phone);
+        const normEmail = normalizeEmail(email);
+
+        const existingIdx = accounts.findIndex(
+          (a) =>
+            (normPhone && normalizePhone(a.phone) === normPhone) ||
+            (normEmail && normalizeEmail(a.email) === normEmail)
+        );
+
+        const accountRecord = {
+          id: existingIdx >= 0 ? accounts[existingIdx].id : "acc-" + Date.now(),
+          firstName,
+          familyName,
+          fullName: `${firstName} ${familyName}`,
+          age,
+          gender,
+          area,
+          club,
+          phone,
+          email,
+          password,
+          rank,
+          pass: existingIdx >= 0 ? (accounts[existingIdx].pass || state.user.pass || "FREE") : (state.user.pass || "FREE"),
+          createdAt: existingIdx >= 0 ? (accounts[existingIdx].createdAt || new Date().toISOString()) : new Date().toISOString(),
+          lastSignedInAt: new Date().toISOString()
+        };
+
+        if (existingIdx >= 0) {
+          accounts[existingIdx] = accountRecord;
+        } else {
+          accounts.push(accountRecord);
+        }
+        saveAccountsStorage(accounts);
+        syncAccountsToRadar();
+
+        state.authMode = "authenticated";
+        state.selectedRememberedId = accountRecord.id;
+        state.user = { ...accountRecord };
+        loadActivityForUser(accountRecord.id);
+        persistSessionForUser(accountRecord);
+
+        document.getElementById("registerForm").reset();
+        document.getElementById("entryGate").classList.add("hidden");
+        document.getElementById("watchOnlyBanner").classList.remove("visible");
+        updateHeaderAccountUI();
+        updateProZoneUI();
+        renderPlayers();
+        renderFriendChips();
+        renderChat();
+        renderRequests();
+        populatePartners();
+        updateBookingSummary();
+        renderBookings();
+        showToast(
+          state.lang === "ar"
+            ? `تم إنشاء الحساب وإضافتك للرادار، أهلاً ${firstName}!`
+            : `Account created & added to Player Radar, welcome ${firstName}!`
+        );
+        maybeShowUpcomingMatchPopup(false);
+      } catch (err) {
+        showToast("Could not create account. Please try again.");
+      }
+    }
+
+    function handleSignIn(e) {
+      e.preventDefault();
+      try {
+        clearSigninError();
+        const identifier = (document.getElementById("loginIdentifier")?.value || "").trim();
+        const password = document.getElementById("loginPassword")?.value || "";
+
+        if (!identifier || !password) {
+          setSigninError(
+            state.lang === "ar"
+              ? "يوجد خطأ: يرجى إدخال البريد الإلكتروني أو رقم الهاتف وكلمة المرور التي أنشأتها."
+              : "There is something wrong — please enter your email or phone number and the password you created."
+          );
+          return;
+        }
+
+        const accounts = loadAccountsStorage();
+        const normIdEmail = normalizeEmail(identifier);
+        const normIdPhone = normalizePhone(identifier);
+
+        const matchedAccount = accounts.find((acc) => {
+          const emailMatch = normIdEmail && acc.email && normalizeEmail(acc.email) === normIdEmail;
+          const phoneMatch = normIdPhone && normIdPhone.length >= 6 && acc.phone && normalizePhone(acc.phone) === normIdPhone;
+          return emailMatch || phoneMatch;
+        });
+
+        if (!matchedAccount || isPlaceholderOrTestEntry(matchedAccount)) {
+          setSigninError(
+            state.lang === "ar"
+              ? `يوجد خطأ: لا يوجد حساب مسجل بهذه البيانات. <button type="button" class="auth-error-link" onclick="switchAuthMode('register')">أنشئ حساباً جديداً</button> أولاً.`
+              : `There is something wrong — no account found with those details. <button type="button" class="auth-error-link" onclick="switchAuthMode('register')">Create an account</button> first.`
+          );
+          return;
+        }
+
+        if (matchedAccount.password !== password) {
+          setSigninError(
+            state.lang === "ar"
+              ? `يوجد خطأ: كلمة المرور غير مطابقة لكلمة المرور التي أنشأتها لهذا الحساب. راجع كلمة المرور أو <button type="button" class="auth-error-link" onclick="switchAuthMode('register')">أنشئ حساباً جديداً</button>.`
+              : `There is something wrong — wrong password. Please enter the exact password you created for this account, or <button type="button" class="auth-error-link" onclick="switchAuthMode('register')">create an account</button>.`
+          );
+          return;
+        }
+
+        matchedAccount.lastSignedInAt = new Date().toISOString();
+        saveAccountsStorage(accounts);
+        syncAccountsToRadar();
+
+        state.authMode = "authenticated";
+        state.selectedRememberedId = matchedAccount.id;
+        state.user = { ...matchedAccount, pass: matchedAccount.pass || "FREE" };
+        loadActivityForUser(matchedAccount.id);
+        persistSessionForUser(state.user);
+
+        document.getElementById("signinForm").reset();
+        document.getElementById("entryGate").classList.add("hidden");
+        document.getElementById("watchOnlyBanner").classList.remove("visible");
+        updateHeaderAccountUI();
+        updateProZoneUI();
+        renderPlayers();
+        renderFriendChips();
+        renderChat();
+        renderRequests();
+        populatePartners();
+        updateBookingSummary();
+        renderBookings();
+        showToast(
+          state.lang === "ar"
+            ? `مرحباً بعودتك يا ${matchedAccount.firstName}!`
+            : `Welcome back, ${matchedAccount.firstName}!`
+        );
+        maybeShowUpcomingMatchPopup(false);
+      } catch (err) {
+        setSigninError(
+          state.lang === "ar"
+            ? `يوجد خطأ أثناء تسجيل الدخول. حاول مرة أخرى أو <button type="button" class="auth-error-link" onclick="switchAuthMode('register')">أنشئ حساباً جديداً</button>.`
+            : `There is something wrong signing in. Try again or <button type="button" class="auth-error-link" onclick="switchAuthMode('register')">create an account</button>.`
+        );
+      }
+    }
+
+    function openEditAccountModal() {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "تعديل الحساب" : "edit your account")) return;
+      clearEditAccountError();
+
+      const parts = (state.user.fullName || "").trim().split(/\s+/);
+      const firstName = state.user.firstName || parts[0] || "";
+      const familyName = state.user.familyName || parts.slice(1).join(" ") || "";
+
+      document.getElementById("editFirstName").value = firstName;
+      document.getElementById("editFamilyName").value = familyName;
+      document.getElementById("editAge").value = state.user.age ?? "";
+      document.getElementById("editGender").value = state.user.gender || "";
+      document.getElementById("editArea").value = state.user.area || "Maadi";
+      document.getElementById("editPhone").value = state.user.phone || "";
+      document.getElementById("editRank").value = state.user.rank || "";
+      document.getElementById("editCurrentPassword").value = "";
+      document.getElementById("editNewPassword").value = "";
+      document.getElementById("editConfirmPassword").value = "";
+
+      document.getElementById("editAccountModal").classList.add("open");
+    }
+
+    function closeEditAccountModal() {
+      clearEditAccountError();
+      document.getElementById("editAccountModal").classList.remove("open");
+    }
+
+    function handleSaveAccountEdits(e) {
+      e.preventDefault();
+      if (!requireAccountForInteraction(state.lang === "ar" ? "حفظ تعديلات الحساب" : "save account changes")) return;
+      clearEditAccountError();
+
+      try {
+        const firstName = document.getElementById("editFirstName").value.trim();
+        const familyName = document.getElementById("editFamilyName").value.trim();
+        const ageRaw = document.getElementById("editAge").value.trim();
+        const age = ageRaw ? Number(ageRaw) : null;
+        const gender = document.getElementById("editGender").value;
+        const area = document.getElementById("editArea").value || "Maadi";
+        const phone = document.getElementById("editPhone").value.trim();
+        const rank = document.getElementById("editRank").value.trim();
+
+        const currentPw = document.getElementById("editCurrentPassword").value;
+        const newPw = document.getElementById("editNewPassword").value;
+        const confirmPw = document.getElementById("editConfirmPassword").value;
+
+        const candidate = { firstName, familyName, fullName: `${firstName} ${familyName}`.trim(), phone };
+        if (!firstName || !familyName || !phone || isPlaceholderOrTestEntry(candidate)) {
+          setEditAccountError(
+            state.lang === "ar"
+              ? "الاسم الأول واسم العائلة ورقم الهاتف مطلوبة."
+              : "First name, family name, and phone number are required."
+          );
+          return;
+        }
+
+        const accounts = loadAccountsStorage();
+        const accIdx = accounts.findIndex((a) => a.id === state.user.id);
+        const storedRecord = accIdx >= 0 ? accounts[accIdx] : state.user;
+
+        let updatedPassword = storedRecord.password || state.user.password || "";
+        const wantsPasswordChange = Boolean(currentPw || newPw || confirmPw);
+
+        if (wantsPasswordChange) {
+          if (!currentPw) {
+            setEditAccountError(
+              state.lang === "ar"
+                ? "يرجى إدخال كلمة المرور الحالية لتغيير كلمة المرور."
+                : "Please enter your current password to change your password."
+            );
+            return;
+          }
+          if (storedRecord.password && currentPw !== storedRecord.password) {
+            setEditAccountError(
+              state.lang === "ar"
+                ? "كلمة المرور الحالية غير صحيحة."
+                : "Current password is incorrect."
+            );
+            return;
+          }
+          if (newPw.length < 6) {
+            setEditAccountError(
+              state.lang === "ar"
+                ? "كلمة المرور الجديدة يجب ألا تقل عن ٦ أحرف."
+                : "New password must be at least 6 characters."
+            );
+            return;
+          }
+          if (newPw !== confirmPw) {
+            setEditAccountError(
+              state.lang === "ar"
+                ? "تأكيد كلمة المرور الجديدة غير متطابق."
+                : "New password and confirmation do not match."
+            );
+            return;
+          }
+          updatedPassword = newPw;
+        }
+
+        const updatedAccount = {
+          ...(storedRecord || {}),
+          id: state.user.id || storedRecord.id || "acc-" + Date.now(),
+          firstName,
+          familyName,
+          fullName: `${firstName} ${familyName}`,
+          age,
+          gender,
+          area,
+          club: state.user.club || storedRecord.club || "",
+          phone,
+          email: state.user.email || storedRecord.email || "",
+          rank,
+          password: updatedPassword,
+          pass: state.user.pass || storedRecord.pass || "FREE"
+        };
+
+        if (accIdx >= 0) {
+          accounts[accIdx] = updatedAccount;
+        } else {
+          accounts.push(updatedAccount);
+        }
+        saveAccountsStorage(accounts);
+        syncAccountsToRadar();
+
+        state.user = { ...updatedAccount };
+        persistSessionForUser(updatedAccount);
+
+        updateHeaderAccountUI();
+        updateProZoneUI();
+        renderPlayers();
+        renderFriendChips();
+        renderChat();
+        populatePartners();
+        closeEditAccountModal();
+        showToast(
+          state.lang === "ar"
+            ? "تم حفظ تعديلات الحساب وتحديث الرادار!"
+            : "Account updated & radar refreshed!"
+        );
+      } catch (err) {
+        setEditAccountError("Could not save account changes. Please try again.");
+      }
+    }
+
+    function updateHeaderAccountUI() {
+      const nameEl = document.getElementById("headerUserName");
+      const pfpEl = document.getElementById("headerUserPfp");
+      const badgeEl = document.getElementById("headerPassBadge");
+      const signOutBtn = document.getElementById("headerSignOutBtn");
+      const editBtn = document.getElementById("headerEditAccountBtn");
+      const hintEl = document.getElementById("headerChipActionHint");
+
+      if (state.authMode !== "authenticated") {
+        nameEl.textContent = state.lang === "ar" ? "مشاهدة فقط" : "Watch Only";
+        pfpEl.textContent = "👁";
+        badgeEl.textContent = state.lang === "ar" ? "معاينة" : "WATCH ONLY";
+        badgeEl.className = "pass-pill";
+        if (signOutBtn) signOutBtn.style.display = "none";
+        if (editBtn) editBtn.style.display = "none";
+        if (hintEl) hintEl.textContent = state.lang === "ar" ? "دخول" : "Sign In";
+        return;
+      }
+
+      if (signOutBtn) signOutBtn.style.display = "inline-flex";
+      if (editBtn) editBtn.style.display = "inline-flex";
+      if (hintEl) hintEl.textContent = state.lang === "ar" ? "تعديل" : "Edit";
+
+      const metaParts = [];
+      if (state.user.age) metaParts.push(`${state.user.age}y`);
+      if (state.user.gender) metaParts.push(state.user.gender);
+      if (state.user.rank) metaParts.push(state.user.rank);
+      const suffix = metaParts.length ? ` (${metaParts.join(" • ")})` : "";
+
+      nameEl.textContent = `${state.user.fullName}${suffix}`;
+      pfpEl.textContent = (state.user.firstName || "U").charAt(0).toUpperCase();
+
+      if (state.user.pass === "GOLD") {
+        badgeEl.textContent = "PRO / GOLD";
+        badgeEl.className = "pass-pill gold";
+      } else if (state.user.pass === "DIAMOND") {
+        badgeEl.textContent = "DIAMOND • PRO ZONE";
+        badgeEl.className = "pass-pill diamond";
+      } else {
+        badgeEl.textContent = "STARTER";
+        badgeEl.className = "pass-pill";
+      }
+    }
+
+    function updateProZoneUI() {
+      const descEl = document.getElementById("proZoneStatusDesc");
+      const btnEl = document.getElementById("proZoneActionBtn");
+      if (!descEl || !btnEl) return;
+
+      if (state.user.pass === "DIAMOND") {
+        descEl.textContent = "Active: Diamond / Elite Pass (Payment Verified & Secured) includes Pro Player Zone access and 0 EGP hourly CourtLock fees.";
+        btnEl.textContent = "Pro Player Zone Active ✓";
+      } else {
+        descEl.textContent = "Included with Diamond / Elite Pass (1,499 EGP/yr) after verified payment: unlock high-UTR sparring lobbies, set analytics, and priority academy invites.";
+        btnEl.textContent = "Unlock Pro Player Zone";
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
+      });
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+      });
+    }
+
+    function setAreaFilter(area) {
+      state.areaFilter = area;
+      document.querySelectorAll("#areaFilters .chip-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-area") === area);
+      });
+      renderPlayers();
+    }
+
+    function renderPlayers() {
+      const grid = document.getElementById("playersGrid");
+      if (!grid) return;
+      const search = (document.getElementById("playerSearch")?.value || "").toLowerCase().trim();
+      const level = document.getElementById("levelFilter")?.value || "ALL";
+      const gender = document.getElementById("genderFilter")?.value || "ALL";
+      const surface = document.getElementById("surfaceRadarFilter")?.value || "ALL";
+      const isWatchOnly = state.authMode !== "authenticated";
+
+      const filtered = state.radarPlayers.filter((p) => {
+        if (isPlaceholderOrTestEntry(p)) return false;
+        const matchesArea = state.areaFilter === "ALL" || p.area === state.areaFilter;
+        const matchesLevel = level === "ALL" || p.level === level;
+        const matchesGender = gender === "ALL" || !p.gender || p.gender === gender;
+        const matchesSurface = surface === "ALL" || p.surface === surface;
+        const matchesSearch =
+          !search ||
+          p.name.toLowerCase().includes(search) ||
+          p.club.toLowerCase().includes(search) ||
+          p.area.toLowerCase().includes(search);
+        return matchesArea && matchesLevel && matchesGender && matchesSurface && matchesSearch;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="empty-state-card">
+            <div style="font-size: 1.05rem; font-weight: 800; margin-bottom: 6px;">
+              ${
+                state.lang === "ar"
+                  ? "لا يوجد لاعبون مسجلون على الرادار بعد"
+                  : "No players on the radar yet"
+              }
+            </div>
+            <p class="player-meta" style="margin-bottom: 14px;">
+              ${
+                state.lang === "ar"
+                  ? "أنشئ حساباً أو سجل الدخول لإضافة حسابك الحقيقي إلى رادار كورت لوك."
+                  : "Create an account or sign in to add your real player profile to the CourtLock radar."
+              }
+            </p>
+            <button type="button" class="btn btn-primary" onclick="openEntryGate()">
+              ${state.lang === "ar" ? "إنشاء حساب / دخول" : "Create Account / Sign In"}
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((p) => {
+          const isSelf = state.authMode === "authenticated" && p.id === state.user.id;
+          const isFriend = state.friends.includes(p.id);
+          const hasSentRequest = state.outgoingRequests.some((r) => r.toId === p.id);
+
+          const friendBtnText = isSelf
+            ? (state.lang === "ar" ? "حسابك الحالي" : "Your Profile")
+            : isFriend
+              ? (state.lang === "ar" ? "✓ صديق مضاف" : "✓ Friend Added")
+              : (state.lang === "ar" ? "+ إضافة صديق" : "+ Add Friend");
+
+          const reqBtnText = hasSentRequest
+            ? (state.lang === "ar" ? "✓ تم إرسال الطلب" : "✓ Request Sent")
+            : (state.lang === "ar" ? "تحدي / طلب لعب" : "Request Match");
+
+          const ageText = p.age ? ` • ${p.age}y` : "";
+          const genderText = p.gender ? ` • ${p.gender}` : "";
+
+          return `
+            <article class="card">
+              <div>
+                <div class="player-top">
+                  <div class="player-identity">
+                    <div class="avatar">${p.initials}</div>
+                    <div>
+                      <div class="player-name">
+                        <span>${p.name}</span>
+                        ${p.online ? '<span class="online-dot" title="Active"></span>' : ""}
+                        ${isSelf ? '<span class="tag" style="color:var(--lime);border-color:rgba(212,255,51,0.4);">YOU</span>' : ""}
+                      </div>
+                      <div class="player-meta">${p.area} • ${p.club}${ageText}${genderText}</div>
+                    </div>
+                  </div>
+                  <span class="utr-badge">${p.utr}</span>
+                </div>
+
+                <div class="tags-row" style="margin-top: 12px;">
+                  <span class="tag">${p.level}</span>
+                  ${p.styles.map((s) => `<span class="tag">${s}</span>`).join("")}
+                </div>
+              </div>
+
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="btn ${isSelf || isFriend ? "btn-ghost" : "btn-lime"}"
+                  ${isWatchOnly || isSelf ? "disabled style='opacity:0.55;cursor:not-allowed;'" : ""}
+                  onclick="addFriend('${p.id}')"
+                >
+                  ${friendBtnText}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  ${isWatchOnly || isSelf ? "disabled style='opacity:0.55;cursor:not-allowed;'" : ""}
+                  onclick="openRequestModal('${p.id}')"
+                >
+                  ${reqBtnText}
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    function addFriend(playerId) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إضافة صديق" : "add a friend")) return;
+      if (playerId === state.user.id) return;
+      const player = state.radarPlayers.find((p) => p.id === playerId && !isPlaceholderOrTestEntry(p));
+      if (!player) return;
+
+      if (!state.friends.includes(playerId)) {
+        state.friends.push(playerId);
+        if (!state.chats[playerId]) {
+          state.chats[playerId] = [];
+        }
+        showToast(
+          state.lang === "ar"
+            ? `تمت إضافة ${player.name} إلى الأصدقاء`
+            : `${player.name} added to your friends!`
+        );
+      }
+
+      state.activeFriendId = playerId;
+      saveCurrentUserActivity();
+      renderPlayers();
+      renderFriendChips();
+      renderChat();
+      populatePartners();
+    }
+
+    function renderFriendChips() {
+      const container = document.getElementById("friendsList");
+      if (!container) return;
+      if (!state.friends.length) {
+        container.innerHTML = `<p class="player-meta">No added friends yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.friends
+        .map((fid) => {
+          const p = state.radarPlayers.find((item) => item.id === fid && !isPlaceholderOrTestEntry(item));
+          if (!p) return "";
+          const active = state.activeFriendId === fid;
+          return `
+            <div class="friend-item ${active ? "active" : ""}" onclick="selectFriendChat('${fid}')">
+              <div>
+                <div style="font-weight: 700; font-size: 0.86rem;">${p.name}</div>
+                <div style="font-size: 0.72rem; color: var(--text-muted);">${p.area} • ${p.utr}</div>
+              </div>
+              <span class="tag">Friend</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function selectFriendChat(fid) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "المراسلة في الشات" : "chat with friends")) return;
+      state.activeFriendId = fid;
+      saveCurrentUserActivity();
+      renderFriendChips();
+      renderChat();
+      renderDrawerChat();
+    }
+
+    function renderChat() {
+      const nameEl = document.getElementById("activeChatName");
+      const metaEl = document.getElementById("activeChatMeta");
+      const box = document.getElementById("chatMessages");
+      if (!nameEl || !metaEl || !box) return;
+
+      if (state.authMode !== "authenticated") {
+        nameEl.textContent = state.lang === "ar" ? "الشات مقفول في وضع المشاهدة فقط" : "Chat Locked in Watch-Only Mode";
+        metaEl.textContent = state.lang === "ar" ? "سجل الدخول أو أنشئ حساباً للدردشة مع الأصدقاء" : "Sign in or create an account to message added friends";
+        box.innerHTML = `<p class="player-meta">Watch-Only preview active.</p>`;
+        return;
+      }
+
+      const friend =
+        state.radarPlayers.find((p) => p.id === state.activeFriendId && state.friends.includes(p.id)) ||
+        state.radarPlayers.find((p) => state.friends.includes(p.id));
+
+      if (!friend) {
+        nameEl.textContent = "No friend selected";
+        metaEl.textContent = "Add a player as a friend from the radar to start chatting";
+        box.innerHTML = `<p class="player-meta">No messages yet. Add a friend to begin a real match conversation.</p>`;
+        return;
+      }
+
+      state.activeFriendId = friend.id;
+      nameEl.textContent = friend.name;
+      metaEl.textContent = `${friend.area} • ${friend.club} • ${friend.utr}`;
+
+      const msgs = state.chats[friend.id] || [];
+      if (!msgs.length) {
+        box.innerHTML = `<p class="player-meta">Start your conversation with ${friend.name}.</p>`;
+      } else {
+        box.innerHTML = msgs
+          .map(
+            (m) => `
+            <div class="msg-bubble ${m.sender === "me" ? "msg-me" : "msg-them"}">
+              <div>${m.text}</div>
+              <span class="msg-time">${m.time}</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function appendCrossAccountMessage(toUserId, fromUserId, text, timeStr) {
+      const map = loadUserDataMap();
+      const targetRec = map[toUserId] || {
+        friends: [],
+        activeFriendId: fromUserId,
+        chats: {},
+        incomingRequests: [],
+        outgoingRequests: [],
+        bookings: []
+      };
+      if (!targetRec.friends.includes(fromUserId)) {
+        targetRec.friends.push(fromUserId);
+      }
+      if (!targetRec.chats[fromUserId]) targetRec.chats[fromUserId] = [];
+      targetRec.chats[fromUserId].push({
+        sender: "them",
+        text,
+        time: timeStr
+      });
+      map[toUserId] = targetRec;
+      saveUserDataMap(map);
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إرسال رسالة" : "send chat messages")) return;
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      if (!state.activeFriendId || !state.friends.includes(state.activeFriendId)) {
+        showToast(
+          state.lang === "ar"
+            ? "أضف صديقاً أولاً لإرسال رسالة"
+            : "Add a friend first to send a message"
+        );
+        return;
+      }
+
+      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (!state.chats[state.activeFriendId]) state.chats[state.activeFriendId] = [];
+      state.chats[state.activeFriendId].push({
+        sender: "me",
+        text,
+        time: timeStr
+      });
+      saveCurrentUserActivity();
+      appendCrossAccountMessage(state.activeFriendId, state.user.id, text, timeStr);
+
+      input.value = "";
+      renderChat();
+      renderDrawerChat();
+    }
+
+    function openChatDrawerModal() {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "فتح شات الأصدقاء" : "open direct chat")) return;
+      renderDrawerChat();
+      document.getElementById("chatDrawerModal").classList.add("open");
+    }
+
+    function closeChatDrawerModal() {
+      document.getElementById("chatDrawerModal").classList.remove("open");
+    }
+
+    function renderDrawerChat() {
+      const chipsEl = document.getElementById("drawerFriendChips");
+      const msgBox = document.getElementById("drawerChatMessages");
+      const titleEl = document.getElementById("drawerChatTitle");
+      if (!chipsEl || !msgBox || !titleEl) return;
+
+      chipsEl.innerHTML = state.friends
+        .map((fid) => {
+          const p = state.radarPlayers.find((x) => x.id === fid);
+          if (!p) return "";
+          const active = state.activeFriendId === fid;
+          return `<button type="button" class="chip-btn ${active ? "active" : ""}" onclick="selectFriendChat('${fid}')">${p.name}</button>`;
+        })
+        .join("");
+
+      const friend = state.radarPlayers.find((p) => p.id === state.activeFriendId);
+      titleEl.textContent = friend ? `Chat • ${friend.name}` : "Direct Chat";
+      const msgs = friend ? (state.chats[friend.id] || []) : [];
+      if (!msgs.length) {
+        msgBox.innerHTML = `<p class="player-meta">No messages yet.</p>`;
+      } else {
+        msgBox.innerHTML = msgs
+          .map(
+            (m) => `
+            <div class="msg-bubble ${m.sender === "me" ? "msg-me" : "msg-them"}">
+              <div>${m.text}</div>
+              <span class="msg-time">${m.time}</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    function sendDrawerChatMessage(e) {
+      e.preventDefault();
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إرسال رسالة" : "send chat messages")) return;
+      const input = document.getElementById("drawerChatInput");
+      const text = input.value.trim();
+      if (!text || !state.activeFriendId) return;
+      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (!state.chats[state.activeFriendId]) state.chats[state.activeFriendId] = [];
+      state.chats[state.activeFriendId].push({
+        sender: "me",
+        text,
+        time: timeStr
+      });
+      saveCurrentUserActivity();
+      appendCrossAccountMessage(state.activeFriendId, state.user.id, text, timeStr);
+      input.value = "";
+      renderChat();
+      renderDrawerChat();
+    }
+
+    function openRequestModal(playerId) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إرسال طلب لعب" : "send a match request")) return;
+      if (playerId === state.user.id) return;
+      const player = state.radarPlayers.find((p) => p.id === playerId && !isPlaceholderOrTestEntry(p));
+      if (!player) return;
+      state.pendingTargetPlayer = player;
+      document.getElementById("reqModalTitle").textContent = `Request Match • ${player.name}`;
+      document.getElementById("requestModal").classList.add("open");
+    }
+
+    function closeRequestModal() {
+      document.getElementById("requestModal").classList.remove("open");
+      state.pendingTargetPlayer = null;
+    }
+
+    function submitMatchRequest(e) {
+      e.preventDefault();
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إرسال طلب لعب" : "send a match request")) return;
+      const target = state.pendingTargetPlayer;
+      if (!target) return;
+
+      const format = document.getElementById("reqFormat").value;
+      const time = document.getElementById("reqTime").value.trim();
+      const note = document.getElementById("reqNote").value.trim() || "Ready to play.";
+      const reqId = "req-" + Date.now();
+
+      state.outgoingRequests.unshift({
+        id: reqId,
+        toId: target.id,
+        toName: target.name,
+        utr: target.utr,
+        format,
+        time,
+        note
+      });
+      saveCurrentUserActivity();
+
+      // Deliver incoming match request to the target player's stored inbox
+      const map = loadUserDataMap();
+      const targetRec = map[target.id] || {
+        friends: [],
+        activeFriendId: null,
+        chats: {},
+        incomingRequests: [],
+        outgoingRequests: [],
+        bookings: []
+      };
+      targetRec.incomingRequests.unshift({
+        id: reqId,
+        fromId: state.user.id,
+        fromName: state.user.fullName,
+        utr: state.user.rank || "Open Level",
+        format,
+        time,
+        note
+      });
+      map[target.id] = targetRec;
+      saveUserDataMap(map);
+
+      document.getElementById("requestsCount").textContent =
+        state.incomingRequests.length + state.outgoingRequests.length;
+      renderPlayers();
+      renderRequests();
+      closeRequestModal();
+      showToast(
+        state.lang === "ar"
+          ? `تم إرسال طلب اللعب إلى ${target.name}`
+          : `Request sent to ${target.name}!`
+      );
+    }
+
+    function cancelOutgoingRequest(reqId) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إلغاء الطلب" : "cancel a request")) return;
+      const targetReq = state.outgoingRequests.find((r) => r.id === reqId);
+      state.outgoingRequests = state.outgoingRequests.filter((r) => r.id !== reqId);
+      saveCurrentUserActivity();
+
+      if (targetReq && targetReq.toId) {
+        const map = loadUserDataMap();
+        if (map[targetReq.toId] && Array.isArray(map[targetReq.toId].incomingRequests)) {
+          map[targetReq.toId].incomingRequests = map[targetReq.toId].incomingRequests.filter((r) => r.id !== reqId);
+          saveUserDataMap(map);
+        }
+      }
+
+      renderPlayers();
+      renderRequests();
+      showToast(state.lang === "ar" ? "تم إلغاء الطلب" : "Request cancelled");
+    }
+
+    function renderRequests() {
+      const incEl = document.getElementById("incomingRequestsList");
+      const outEl = document.getElementById("outgoingRequestsList");
+      if (!incEl || !outEl) return;
+      document.getElementById("requestsCount").textContent =
+        state.incomingRequests.length + state.outgoingRequests.length;
+
+      if (!state.incomingRequests.length) {
+        incEl.innerHTML = `<p class="player-meta">No incoming match requests yet.</p>`;
+      } else {
+        incEl.innerHTML = state.incomingRequests
+          .map(
+            (r) => `
+            <div class="booking-item">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                <strong>${r.fromName}</strong>
+                <span class="utr-badge">${r.utr}</span>
+              </div>
+              <div class="player-meta" style="margin-bottom:4px;">${r.format} • ${r.time}</div>
+              <div class="player-meta" style="margin-bottom:10px;">"${r.note}"</div>
+              <div class="card-actions">
+                <button type="button" class="btn btn-lime" onclick="acceptRequest('${r.id}')">Accept &amp; Lock</button>
+                <button type="button" class="btn btn-danger" onclick="declineRequest('${r.id}')">Decline</button>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      if (!state.outgoingRequests.length) {
+        outEl.innerHTML = `<p class="player-meta">No outgoing match requests sent yet.</p>`;
+      } else {
+        outEl.innerHTML = state.outgoingRequests
+          .map(
+            (r) => `
+            <div class="booking-item">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                <strong>To: ${r.toName}</strong>
+                <span class="tag">Pending</span>
+              </div>
+              <div class="player-meta">${r.format} • ${r.time}</div>
+              <div class="player-meta" style="margin-bottom:8px;">"${r.note}"</div>
+              <button type="button" class="btn btn-danger" style="padding:6px 10px;font-size:0.76rem;" onclick="cancelOutgoingRequest('${r.id}')">
+                Cancel Request
+              </button>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    function acceptRequest(reqId) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "قبول طلب لعب" : "accept a match request")) return;
+      const idx = state.incomingRequests.findIndex((r) => r.id === reqId);
+      if (idx === -1) return;
+      const req = state.incomingRequests[idx];
+      const hasPass = state.user.pass === "GOLD" || state.user.pass === "DIAMOND";
+      const isPrivate = req.format.toLowerCase().includes("private");
+      const lockedFee = hasPass ? 0 : (isPrivate ? 15 : 30);
+
+      if (lockedFee > 0) {
+        state.checkoutContext = {
+          type: "REQUEST_LOCK",
+          requestId: req.id,
+          fromId: req.fromId,
+          fromName: req.fromName,
+          venueId: isPrivate ? "private" : VENUES[0].id,
+          venueName: isPrivate ? "Private Court / Opponent Only" : VENUES[0].name,
+          partnerName: req.fromName,
+          date: document.getElementById("bookingDate")?.value || getTomorrowISO(),
+          startHour: 17,
+          hours: 1,
+          windowLabel: "05:00 PM – 06:00 PM (1h)",
+          amount: lockedFee
+        };
+        document.getElementById("checkoutDetails").innerHTML = `
+          <div class="summary-row"><span>Match Request From:</span><strong>${req.fromName}</strong></div>
+          <div class="summary-row"><span>Court / Mode:</span><strong>${state.checkoutContext.venueName}</strong></div>
+          <div class="summary-row total"><span>Fee To Verify &amp; Lock:</span><span>${lockedFee} EGP</span></div>
+        `;
+        resetPaymentVerificationState();
+        renderPaymentFields();
+        document.getElementById("checkoutModal").classList.add("open");
+        return;
+      }
+
+      state.incomingRequests.splice(idx, 1);
+      const bookingId = "CL-" + Math.floor(1000 + Math.random() * 9000);
+      const checkInCode = "CK-" + Math.floor(1000 + Math.random() * 9000);
+      const matchDate = document.getElementById("bookingDate")?.value || getTomorrowISO();
+      const lockedMatch = {
+        id: bookingId,
+        checkInCode,
+        venueId: isPrivate ? "private" : VENUES[0].id,
+        venueName: isPrivate ? "Private Court / Opponent Only" : VENUES[0].name,
+        partnerName: req.fromName,
+        date: matchDate,
+        startHour: 17,
+        hours: 1,
+        windowLabel: "05:00 PM – 06:00 PM (1h)",
+        paidAmount: 0,
+        method: "Pass Fee Waiver",
+        txRef: "PASS-WAIVER-" + Math.floor(10000 + Math.random() * 90000),
+        paymentStatus: "VERIFIED_SECURED",
+        status: "LOCKED",
+        score: null
+      };
+      state.bookings.unshift(lockedMatch);
+      if (!isPrivate) {
+        registerGlobalLockedSlot(VENUES[0].id, matchDate, 17, 1, bookingId);
+      }
+      saveCurrentUserActivity();
+      state.expandedPassId = lockedMatch.id;
+      renderRequests();
+      renderBookings();
+      renderLiveSlotGrid();
+      switchTab("book");
+      showToast(`Accepted ${req.fromName} & locked match (${bookingId})`);
+    }
+
+    function declineRequest(reqId) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "رفض طلب لعب" : "decline a match request")) return;
+      state.incomingRequests = state.incomingRequests.filter((r) => r.id !== reqId);
+      saveCurrentUserActivity();
+      renderRequests();
+      showToast(state.lang === "ar" ? "تم رفض الطلب" : "Request declined");
+    }
+
+    function handleCourtModeChange() {
+      const mode = document.getElementById("bookingCourtMode").value;
+      const isPrivate = mode === "private";
+      document.getElementById("publicVenueFilters").style.display = isPrivate ? "none" : "grid";
+      document.getElementById("venueSelectGroup").style.display = isPrivate ? "none" : "block";
+      document.getElementById("privateCourtNoteGroup").style.display = isPrivate ? "block" : "none";
+      document.getElementById("liveSlotAvailabilityBox").style.display = isPrivate ? "none" : "block";
+      updateBookingSummary();
+    }
+
+    function populateVenues() {
+      const select = document.getElementById("bookingVenue");
+      if (!select) return;
+      const q = (document.getElementById("venueSearchInput")?.value || "").toLowerCase().trim();
+      const surface = document.getElementById("surfaceFilterSelect")?.value || "ALL";
+
+      const filtered = VENUES.filter((v) => {
+        const matchesSurface = surface === "ALL" || v.surface === surface;
+        const matchesQuery =
+          !q ||
+          v.name.toLowerCase().includes(q) ||
+          v.area.toLowerCase().includes(q) ||
+          v.surface.toLowerCase().includes(q);
+        return matchesSurface && matchesQuery;
+      });
+
+      const list = filtered.length ? filtered : VENUES;
+      select.innerHTML = list
+        .map(
+          (v) =>
+            `<option value="${v.id}">${v.name} (${v.area} • ${v.surface} — ${v.hourlyRate} EGP/hr)</option>`
+        )
+        .join("");
+      updateBookingSummary();
+    }
+
+    function populatePartners() {
+      const select = document.getElementById("bookingPartner");
+      if (!select) return;
+      const otherPlayers = state.radarPlayers
+        .filter((p) => !isPlaceholderOrTestEntry(p) && p.id !== state.user.id)
+        .map((p) => p.name);
+      const uniquePartners = [...new Set(otherPlayers)];
+
+      if (!uniquePartners.length) {
+        select.innerHTML = `<option value="Open Match Partner">Open Match Partner (No other players joined yet)</option>`;
+      } else {
+        select.innerHTML = uniquePartners.map((n) => `<option value="${n}">${n}</option>`).join("");
+      }
+    }
+
+    function getSelectedSlotInfo() {
+      const rawStart = document.getElementById("bookingStartHour")?.value || "17|05:00 PM";
+      const [startHourStr, startLabel] = rawStart.split("|");
+      const startHour = Number(startHourStr) || 17;
+      const hours = Number(document.getElementById("bookingDuration")?.value) || 1;
+      const endHour = (startHour + hours) % 24;
+      const formatHour = (h) => {
+        const period = h >= 12 ? "PM" : "AM";
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${String(h12).padStart(2, "0")}:00 ${period}`;
+      };
+      return {
+        startHour,
+        hours,
+        label: `${startLabel || formatHour(startHour)} – ${formatHour(endHour)} (${hours}h)`
+      };
+    }
+
+    function selectSlotFromGrid(val) {
+      const select = document.getElementById("bookingStartHour");
+      if (!select) return;
+      select.value = val;
+      updateBookingSummary();
+    }
+
+    function renderLiveSlotGrid() {
+      const pillsEl = document.getElementById("liveSlotPills");
+      const dateLbl = document.getElementById("slotGridDateLabel");
+      if (!pillsEl || !dateLbl) return;
+
+      const mode = document.getElementById("bookingCourtMode")?.value || "public";
+      if (mode === "private") return;
+
+      const venueId = document.getElementById("bookingVenue")?.value || VENUES[0].id;
+      const date = document.getElementById("bookingDate")?.value || getTomorrowISO();
+      const { startHour } = getSelectedSlotInfo();
+      dateLbl.textContent = date;
+
+      pillsEl.innerHTML = STANDARD_SLOTS.map((slot) => {
+        const booked = isSlotBooked(venueId, date, slot.hour);
+        const selected = !booked && startHour === slot.hour;
+        return `
+          <button
+            type="button"
+            class="slot-pill ${booked ? "booked" : ""} ${selected ? "selected" : ""}"
+            ${booked ? "disabled" : ""}
+            onclick="selectSlotFromGrid('${slot.val}')"
+          >
+            <div>${slot.label}</div>
+            <div style="font-size:0.65rem;opacity:0.85;">${booked ? "LOCKED" : "OPEN"}</div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function computeBookingCosts() {
+      const mode = document.getElementById("bookingCourtMode").value;
+      const isPrivate = mode === "private";
+      const { hours } = getSelectedSlotInfo();
+      const hasPass = state.user.pass === "GOLD" || state.user.pass === "DIAMOND";
+
+      let courtSubtotal = 0;
+      let venueId = "private";
+      let venueName = "Private Court / Opponent Only";
+
+      if (!isPrivate) {
+        venueId = document.getElementById("bookingVenue").value;
+        const venue = VENUES.find((v) => v.id === venueId) || VENUES[0];
+        venueId = venue.id;
+        venueName = `${venue.name} (${venue.surface})`;
+        courtSubtotal = venue.hourlyRate * hours;
+      } else {
+        const note = (document.getElementById("privateCourtLocation").value || "").trim();
+        venueName = note ? `Private Court (${note})` : "Private Court / Opponent Only";
+      }
+
+      const hourlyFeeRate = isPrivate ? 15 : 30;
+      const platformFee = hasPass ? 0 : hourlyFeeRate * hours;
+      const combinedTotal = courtSubtotal + platformFee;
+      const splitMode = document.getElementById("splitMode").value;
+      const yourShare = splitMode === "50_50" ? Math.ceil(combinedTotal / 2) : combinedTotal;
+
+      return {
+        isPrivate,
+        venueId,
+        venueName,
+        hours,
+        hourlyFeeRate,
+        courtSubtotal,
+        platformFee,
+        combinedTotal,
+        splitMode,
+        yourShare,
+        hasPass
+      };
+    }
+
+    function updateBookingSummary() {
+      const cost = computeBookingCosts();
+      document.getElementById("sumCourtSubtotal").textContent = `${cost.courtSubtotal} EGP`;
+      document.getElementById("sumPlatformFeeLbl").textContent =
+        state.lang === "ar"
+          ? `رسوم كورت لوك (${cost.hourlyFeeRate} جنيه/ساعة × ${cost.hours}س${cost.hasPass ? " - معفاة" : ""})`
+          : `CourtLock Fee (${cost.hourlyFeeRate} EGP/hr × ${cost.hours}h${cost.hasPass ? " - Waived" : ""})`;
+      document.getElementById("sumPlatformFee").textContent = `${cost.platformFee} EGP`;
+
+      const payLabelEl = document.getElementById("sumPayLabel");
+      if (payLabelEl) {
+        payLabelEl.textContent =
+          cost.splitMode === "50_50"
+            ? (state.lang === "ar" ? "حصتك (٥٠٪) للقفل الآن" : "Your 50% Share To Lock Now")
+            : (state.lang === "ar" ? "الإجمالي (١٠٠٪) للقفل الآن" : "100% Total To Lock Now");
+      }
+      document.getElementById("sumTotalPay").textContent = `${cost.yourShare} EGP`;
+      renderLiveSlotGrid();
+    }
+
+    function resetPaymentVerificationState() {
+      state.paymentState = {
+        stage: "IDLE",
+        txRef: "",
+        detailSummary: "",
+        failureReason: "",
+        settledAt: ""
+      };
+      const errBox = document.getElementById("paymentErrorBox");
+      const stageBox = document.getElementById("paymentVerificationStage");
+      const initBtn = document.getElementById("initiatePaymentBtn");
+      if (errBox) {
+        errBox.textContent = "";
+        errBox.classList.remove("visible");
+      }
+      if (stageBox) {
+        stageBox.style.display = "none";
+        stageBox.className = "verify-stage-box";
+        stageBox.innerHTML = "";
+      }
+      if (initBtn) {
+        initBtn.disabled = false;
+        initBtn.textContent = "Authorize & Verify Payment";
+      }
+    }
+
+    function setPaymentError(msg) {
+      const errBox = document.getElementById("paymentErrorBox");
+      if (!errBox) return;
+      errBox.textContent = msg;
+      errBox.classList.add("visible");
+    }
+
+    function clearPaymentError() {
+      const errBox = document.getElementById("paymentErrorBox");
+      if (!errBox) return;
+      errBox.textContent = "";
+      errBox.classList.remove("visible");
+    }
+
+    function openCheckoutForBooking() {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "قفل الماتش والدفع" : "lock a match and pay")) return;
+      const cost = computeBookingCosts();
+      const partner = document.getElementById("bookingPartner").value;
+      const date = document.getElementById("bookingDate").value || getTomorrowISO();
+      const slot = getSelectedSlotInfo();
+
+      if (!cost.isPrivate) {
+        for (let h = 0; h < slot.hours; h++) {
+          if (isSlotBooked(cost.venueId, date, slot.startHour + h)) {
+            showToast(
+              state.lang === "ar"
+                ? "هذا الموعد محجوز بالفعل في هذا النادي. اختر وقتاً آخر."
+                : "That court hour is already locked at this club. Pick an open slot."
+            );
+            return;
+          }
+        }
+      }
+
+      state.checkoutContext = {
+        type: "BOOKING",
+        isPrivate: cost.isPrivate,
+        venueId: cost.venueId,
+        venueName: cost.venueName,
+        partnerName: partner,
+        date,
+        startHour: slot.startHour,
+        hours: slot.hours,
+        windowLabel: slot.label,
+        amount: cost.yourShare
+      };
+
+      document.getElementById("checkoutDetails").innerHTML = `
+        <div class="summary-row"><span>Court / Mode:</span><strong>${cost.venueName}</strong></div>
+        <div class="summary-row"><span>Partner:</span><strong>${partner}</strong></div>
+        <div class="summary-row"><span>Date &amp; Slot:</span><strong>${date} • ${slot.label}</strong></div>
+        <div class="summary-row total"><span>Amount To Verify &amp; Secure:</span><span>${cost.yourShare} EGP</span></div>
+      `;
+      resetPaymentVerificationState();
+      renderPaymentFields();
+      document.getElementById("checkoutModal").classList.add("open");
+    }
+
+    function selectPass(passType) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "تفعيل باقة" : "activate a pass")) return;
+      if (passType === "FREE") {
+        state.user.pass = "FREE";
+        if (state.authMode === "authenticated") {
+          const accounts = loadAccountsStorage();
+          const idx = accounts.findIndex((a) => a.id === state.user.id);
+          if (idx >= 0) {
+            accounts[idx].pass = "FREE";
+            saveAccountsStorage(accounts);
+          }
+          persistSessionForUser(state.user);
+          syncAccountsToRadar();
+          renderPlayers();
+        }
+        updateHeaderAccountUI();
+        updateProZoneUI();
+        updateBookingSummary();
+        showToast("Starter Player active");
+        return;
+      }
+
+      const isGold = passType === "GOLD";
+      const amount = isGold ? 199 : 1499;
+      const label = isGold ? "Pro / Gold Pass (199 EGP / month)" : "Diamond / Elite Pass (1,499 EGP / year + Pro Player Zone)";
+
+      state.checkoutContext = {
+        type: "PASS",
+        passType,
+        label,
+        amount
+      };
+
+      document.getElementById("checkoutDetails").innerHTML = `
+        <div class="summary-row"><span>Pass Tier:</span><strong>${label}</strong></div>
+        <div class="summary-row total"><span>Amount To Verify &amp; Secure:</span><span>${amount} EGP</span></div>
+      `;
+      resetPaymentVerificationState();
+      renderPaymentFields();
+      document.getElementById("checkoutModal").classList.add("open");
+    }
+
+    function renderPaymentFields() {
+      const box = document.getElementById("paymentFieldsBox");
+      if (!box) return;
+
+      if (state.selectedPayMethod === "InstaPay") {
+        box.innerHTML = `
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label class="form-label" for="instapayHandle">InstaPay IPA Handle or Egyptian Mobile <span class="required-star">*</span></label>
+            <input type="text" id="instapayHandle" class="text-input btn-full" placeholder="e.g., player@instapay or +20 10..." oninput="clearPaymentError()" />
+          </div>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label class="form-label" for="instapayRef">Transfer Reference / Receipt ID <span class="required-star">*</span></label>
+            <input type="text" id="instapayRef" class="text-input btn-full" placeholder="e.g., IPA-EG-492810" oninput="clearPaymentError()" />
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-size:0.76rem;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="instapaySentCheck" style="margin-top:3px;" onchange="clearPaymentError()" />
+            <span>I confirm I initiated the InstaPay transfer to <strong>courtlock.eg@instapay</strong> and want to verify settlement.</span>
+          </label>
+        `;
+      } else if (state.selectedPayMethod === "Card / Meeza") {
+        box.innerHTML = `
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label class="form-label" for="cardHolderInput">Cardholder Name <span class="required-star">*</span></label>
+            <input type="text" id="cardHolderInput" class="text-input btn-full" placeholder="Full name on card" oninput="clearPaymentError()" />
+          </div>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label class="form-label" for="cardNumberInput">Card / Meeza Number <span class="required-star">*</span></label>
+            <input type="text" id="cardNumberInput" class="text-input btn-full" maxlength="23" placeholder="XXXX XXXX XXXX XXXX" oninput="clearPaymentError()" />
+          </div>
+          <div class="entry-grid-2">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="cardExpiryInput">Expiry (MM/YY) <span class="required-star">*</span></label>
+              <input type="text" id="cardExpiryInput" class="text-input btn-full" maxlength="5" placeholder="12/28" oninput="clearPaymentError()" />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="cardCvvInput">CVV / CVC <span class="required-star">*</span></label>
+              <input type="password" id="cardCvvInput" class="text-input btn-full" maxlength="4" placeholder="123" oninput="clearPaymentError()" />
+            </div>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label class="form-label" for="applePayAccount">Apple Pay Wallet / Device Label <span class="required-star">*</span></label>
+            <input type="text" id="applePayAccount" class="text-input btn-full" placeholder="e.g., iPhone Wallet • Cairo Card" oninput="clearPaymentError()" />
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-size:0.76rem;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="applePayAuthCheck" style="margin-top:3px;" onchange="clearPaymentError()" />
+            <span>I authorize Apple Pay biometric/passcode verification for this EGP payment.</span>
+          </label>
+        `;
+      }
+    }
+
+    function selectPayMethod(method) {
+      if (state.paymentState.stage === "VERIFYING") return;
+      state.selectedPayMethod = method;
+      document.querySelectorAll(".pay-opt").forEach((el) => {
+        el.classList.toggle("active", el.getAttribute("data-method") === method);
+      });
+      resetPaymentVerificationState();
+      renderPaymentFields();
+    }
+
+    function validatePaymentInputs() {
+      if (state.selectedPayMethod === "InstaPay") {
+        const handle = (document.getElementById("instapayHandle")?.value || "").trim();
+        const ref = (document.getElementById("instapayRef")?.value || "").trim();
+        const checked = Boolean(document.getElementById("instapaySentCheck")?.checked);
+        const validHandle = handle.includes("@") || normalizePhone(handle).length >= 8;
+        if (!validHandle || ref.length < 4 || !checked) {
+          return {
+            ok: false,
+            error: "Enter a valid InstaPay handle/mobile, a transfer reference (4+ chars), and confirm the transfer checkbox."
+          };
+        }
+        return { ok: true, detailSummary: `${handle} • Ref: ${ref}` };
+      }
+
+      if (state.selectedPayMethod === "Card / Meeza") {
+        const holder = (document.getElementById("cardHolderInput")?.value || "").trim();
+        const digits = (document.getElementById("cardNumberInput")?.value || "").replace(/\D/g, "");
+        const expiry = (document.getElementById("cardExpiryInput")?.value || "").trim();
+        const cvv = (document.getElementById("cardCvvInput")?.value || "").replace(/\D/g, "");
+        const expiryValid = /^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry);
+
+        if (holder.length < 2 || digits.length < 13 || digits.length > 19 || !expiryValid || cvv.length < 3) {
+          return {
+            ok: false,
+            error: "Complete all card details: cardholder name, 13–19 digit card/Meeza number, valid MM/YY expiry, and 3–4 digit CVV."
+          };
+        }
+        const last4 = digits.slice(-4);
+        return { ok: true, detailSummary: `${holder} • •••• ${last4} (${expiry})` };
+      }
+
+      const wallet = (document.getElementById("applePayAccount")?.value || "").trim();
+      const authChecked = Boolean(document.getElementById("applePayAuthCheck")?.checked);
+      if (wallet.length < 2 || !authChecked) {
+        return {
+          ok: false,
+          error: "Enter your Apple Pay wallet/device label and confirm biometric/passcode authorization."
+        };
+      }
+      return { ok: true, detailSummary: wallet };
+    }
+
+    function initiatePaymentVerification() {
+      const ctx = state.checkoutContext;
+      if (!ctx) return;
+      clearPaymentError();
+
+      const check = validatePaymentInputs();
+      if (!check.ok) {
+        state.paymentState.stage = "FAILED";
+        state.paymentState.failureReason = check.error;
+        setPaymentError(check.error);
+        return;
+      }
+
+      const prefix =
+        state.selectedPayMethod === "InstaPay"
+          ? "IPA"
+          : state.selectedPayMethod === "Card / Meeza"
+            ? "CRD"
+            : "APL";
+      const txRef = `${prefix}-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 899)}`;
+
+      state.paymentState = {
+        stage: "VERIFYING",
+        txRef,
+        detailSummary: check.detailSummary,
+        failureReason: "",
+        settledAt: ""
+      };
+
+      const stageBox = document.getElementById("paymentVerificationStage");
+      const initBtn = document.getElementById("initiatePaymentBtn");
+      if (initBtn) initBtn.disabled = true;
+
+      if (stageBox) {
+        stageBox.style.display = "block";
+        stageBox.className = "verify-stage-box verifying";
+        stageBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:0.86rem;color:#ffd166;">⏳ Verifying Payment &amp; Securing Funds...</strong>
+            <span class="desk-code-pill">${txRef}</span>
+          </div>
+          <ul class="verify-step-list">
+            <li>• Checking payment rail: <strong>${state.selectedPayMethod}</strong> (${check.detailSummary})</li>
+            <li>• Verifying amount: <strong>${ctx.amount} EGP</strong></li>
+            <li>• Awaiting final settlement confirmation before locking funds...</li>
+          </ul>
+        `;
+      }
+
+      setTimeout(() => {
+        if (!state.checkoutContext || state.paymentState.stage !== "VERIFYING") return;
+        state.paymentState.stage = "AWAITING_SETTLEMENT";
+        renderSettlementConfirmationStep();
+      }, 900);
+    }
+
+    function renderSettlementConfirmationStep() {
+      const ctx = state.checkoutContext;
+      const ps = state.paymentState;
+      const stageBox = document.getElementById("paymentVerificationStage");
+      const actionBox = document.getElementById("paymentActionButtons");
+      if (!ctx || !stageBox || !actionBox) return;
+
+      stageBox.style.display = "block";
+      stageBox.className = "verify-stage-box verifying";
+      stageBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <strong style="font-size:0.86rem;color:#ffd166;">🔐 Step 2 of 2: Confirm Payment Settlement</strong>
+          <span class="desk-code-pill">${ps.txRef}</span>
+        </div>
+        <div class="player-meta" style="margin-bottom:8px;">
+          Payment authorization checked for <strong>${ctx.amount} EGP</strong> via <strong>${state.selectedPayMethod}</strong> (${ps.detailSummary}).
+          Confirm below to finalize settlement and secure funds—nothing is locked until settlement is verified.
+        </div>
+      `;
+
+      actionBox.innerHTML = `
+        <button type="button" class="btn btn-danger" style="flex: 1;" onclick="abortPaymentSettlement()">Abort / Cancel</button>
+        <button type="button" class="btn btn-lime" style="flex: 2;" onclick="finalizeVerifiedPayment()">
+          ✓ Verify &amp; Confirm Money Secured (${ctx.amount} EGP)
+        </button>
+      `;
+    }
+
+    function abortPaymentSettlement() {
+      state.paymentState.stage = "FAILED";
+      state.paymentState.failureReason = "Payment settlement was cancelled before funds were secured. Court/pass remains unlocked.";
+      setPaymentError(state.paymentState.failureReason);
+      const stageBox = document.getElementById("paymentVerificationStage");
+      const actionBox = document.getElementById("paymentActionButtons");
+      if (stageBox) {
+        stageBox.style.display = "block";
+        stageBox.className = "verify-stage-box failed";
+        stageBox.innerHTML = `
+          <div style="font-weight:800;font-size:0.84rem;color:#ff8fa3;">✕ Payment Not Secured</div>
+          <div class="player-meta" style="margin-top:4px;">No money was secured and no booking/pass was activated.</div>
+        `;
+      }
+      if (actionBox) {
+        actionBox.innerHTML = `
+          <button type="button" class="btn btn-ghost" style="flex: 1;" onclick="closeCheckoutModal()">Close</button>
+          <button type="button" class="btn btn-primary" style="flex: 2;" id="initiatePaymentBtn" onclick="initiatePaymentVerification()">
+            Retry Payment Verification
+          </button>
+        `;
+      }
+    }
+
+    function finalizeVerifiedPayment() {
+      const ctx = state.checkoutContext;
+      const ps = state.paymentState;
+      if (!ctx || ps.stage !== "AWAITING_SETTLEMENT") return;
+
+      const settledAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      ps.stage = "VERIFIED_SECURED";
+      ps.settledAt = settledAt;
+
+      const stageBox = document.getElementById("paymentVerificationStage");
+      const actionBox = document.getElementById("paymentActionButtons");
+      if (stageBox) {
+        stageBox.style.display = "block";
+        stageBox.className = "verify-stage-box secured";
+        stageBox.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <span class="secured-badge">✓ PAYMENT VERIFIED — MONEY SECURED</span>
+            <span class="desk-code-pill">${ps.txRef}</span>
+          </div>
+          <div class="player-meta">
+            Settled: <strong>${ctx.amount} EGP</strong> via <strong>${state.selectedPayMethod}</strong> at ${settledAt} (${ps.detailSummary}).
+          </div>
+        `;
+      }
+
+      if (actionBox) {
+        actionBox.innerHTML = `
+          <button type="button" class="btn btn-lime btn-full" onclick="completeUnlockedFulfillment()">
+            Continue &amp; View Locked Confirmation →
+          </button>
+        `;
+      }
+
+      showToast(`Money secured (${ctx.amount} EGP) • Ref ${ps.txRef}`);
+    }
+
+    function completeUnlockedFulfillment() {
+      const ctx = state.checkoutContext;
+      const ps = state.paymentState;
+      if (!ctx || ps.stage !== "VERIFIED_SECURED") return;
+
+      if (ctx.type === "PASS") {
+        state.user.pass = ctx.passType;
+        if (state.authMode === "authenticated") {
+          const accounts = loadAccountsStorage();
+          const idx = accounts.findIndex((a) => a.id === state.user.id);
+          if (idx >= 0) {
+            accounts[idx].pass = ctx.passType;
+            saveAccountsStorage(accounts);
+          }
+          persistSessionForUser(state.user);
+          syncAccountsToRadar();
+          renderPlayers();
+        }
+        updateHeaderAccountUI();
+        updateProZoneUI();
+        updateBookingSummary();
+        closeCheckoutModal();
+        showToast(
+          ctx.passType === "DIAMOND"
+            ? `Diamond / Elite Pass + Pro Player Zone unlocked (Ref ${ps.txRef})`
+            : `Pro / Gold Pass unlocked (Ref ${ps.txRef})`
+        );
+        return;
+      }
+
+      if (ctx.type === "REQUEST_LOCK") {
+        state.incomingRequests = state.incomingRequests.filter((r) => r.id !== ctx.requestId);
+        renderRequests();
+      }
+
+      const bookingId = "CL-" + Math.floor(1000 + Math.random() * 9000);
+      const checkInCode = "CK-" + Math.floor(1000 + Math.random() * 9000);
+      const hours = ctx.hours || 1;
+      const newBooking = {
+        id: bookingId,
+        checkInCode,
+        venueId: ctx.venueId || "private",
+        venueName: ctx.venueName,
+        partnerName: ctx.partnerName,
+        date: ctx.date,
+        startHour: ctx.startHour,
+        hours,
+        windowLabel: ctx.windowLabel,
+        paidAmount: ctx.amount,
+        method: state.selectedPayMethod,
+        txRef: ps.txRef,
+        paymentStatus: "VERIFIED_SECURED",
+        status: "LOCKED",
+        score: null
+      };
+
+      state.bookings.unshift(newBooking);
+      if (ctx.venueId && ctx.venueId !== "private") {
+        registerGlobalLockedSlot(ctx.venueId, ctx.date, ctx.startHour, hours, bookingId);
+      }
+      saveCurrentUserActivity();
+
+      state.expandedPassId = newBooking.id;
+      state.upcomingPopupShownForId = null;
+      document.getElementById("bookingsCount").textContent = state.bookings.length;
+      renderBookings();
+      renderLiveSlotGrid();
+      closeCheckoutModal();
+      switchTab("book");
+      showToast(
+        state.lang === "ar"
+          ? `تم التحقق من الدفع وتأمين المبلغ وقفل الماتش (${newBooking.id})`
+          : `Payment verified & money secured — match locked (${newBooking.id})!`
+      );
+      maybeShowUpcomingMatchPopup(true);
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById("checkoutModal").classList.remove("open");
+      state.checkoutContext = null;
+      resetPaymentVerificationState();
+      const actionBox = document.getElementById("paymentActionButtons");
+      if (actionBox) {
+        actionBox.innerHTML = `
+          <button type="button" class="btn btn-ghost" style="flex: 1;" onclick="closeCheckoutModal()">Cancel</button>
+          <button type="button" class="btn btn-primary" style="flex: 2;" id="initiatePaymentBtn" onclick="initiatePaymentVerification()">
+            Authorize &amp; Verify Payment
+          </button>
+        `;
+      }
+    }
+
+    function openScoreModal(bookingId) {
+      if (!requireAccountForInteraction("log match score")) return;
+      const b = state.bookings.find((item) => item.id === bookingId);
+      if (!b) return;
+      state.scoreTargetBookingId = bookingId;
+      document.getElementById("scoreModalTitle").textContent = `🎾 Log Score • ${b.id} (${b.partnerName})`;
+      document.getElementById("matchScoreInput").value = b.score ? b.score.sets : "";
+      document.getElementById("scoreModal").classList.add("open");
+    }
+
+    function closeScoreModal() {
+      document.getElementById("scoreModal").classList.remove("open");
+      state.scoreTargetBookingId = null;
+    }
+
+    function submitMatchScore(e) {
+      e.preventDefault();
+      if (!state.scoreTargetBookingId) return;
+      const b = state.bookings.find((item) => item.id === state.scoreTargetBookingId);
+      if (!b) return;
+      const sets = document.getElementById("matchScoreInput").value.trim();
+      const outcome = document.getElementById("matchWinnerSelect").value;
+      if (!sets) return;
+
+      b.score = { sets, outcome };
+      saveCurrentUserActivity();
+      renderBookings();
+      closeScoreModal();
+      showToast(`Match score saved (${sets})`);
+    }
+
+    function getNextUpcomingBooking() {
+      const now = new Date();
+      const locked = state.bookings.filter((b) => b.status === "LOCKED" && b.paymentStatus === "VERIFIED_SECURED");
+      if (!locked.length) return null;
+
+      const withDates = locked
+        .map((b) => {
+          const hourStr = String(b.startHour ?? 9).padStart(2, "0");
+          const startDate = new Date(`${b.date}T${hourStr}:00:00`);
+          return { booking: b, startDate };
+        })
+        .sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+
+      const futureMatch = withDates.find((item) => item.startDate.getTime() >= now.getTime() - 60 * 60 * 1000);
+      return (futureMatch || withDates[0]).booking;
+    }
+
+    function openUpcomingMatchPopup(forceShow = false) {
+      if (state.authMode !== "authenticated") {
+        if (forceShow) {
+          requireAccountForInteraction(
+            state.lang === "ar" ? "عرض تنبيهات ماتشاتك القادمة" : "view your upcoming match alerts"
+          );
+        }
+        return;
+      }
+
+      const nextMatch = getNextUpcomingBooking();
+      const bodyEl = document.getElementById("upcomingMatchBody");
+      const passBtn = document.getElementById("upcomingViewPassBtn");
+
+      if (!nextMatch) {
+        bodyEl.innerHTML = `<p class="player-meta">${
+          state.lang === "ar"
+            ? "لا توجد ماتشات مؤكدة ومدفوعة قادمة حالياً."
+            : "No payment-verified upcoming locked matches right now."
+        }</p>`;
+        passBtn.style.display = "none";
+        document.getElementById("upcomingMatchModal").classList.add("open");
+        return;
+      }
+
+      passBtn.style.display = "inline-flex";
+      const hourStr = String(nextMatch.startHour ?? 9).padStart(2, "0");
+      const matchStart = new Date(`${nextMatch.date}T${hourStr}:00:00`);
+      const hoursAway = Math.round(((matchStart.getTime() - Date.now()) / (1000 * 60 * 60)) * 10) / 10;
+
+      const timingBadge =
+        hoursAway <= 0
+          ? (state.lang === "ar" ? "🎾 ماتشك قريب جداً" : "🎾 HAPPENING SOON")
+          : hoursAway <= 24
+            ? (state.lang === "ar" ? `⏳ خلال ${hoursAway} ساعة` : `⏳ IN ${hoursAway} HOURS`)
+            : (state.lang === "ar" ? "📅 ماتش مؤكد قادم" : "📅 UPCOMING LOCKED SLOT");
+
+      bodyEl.innerHTML = `
+        <div class="upcoming-alert-card">
+          <div class="upcoming-alert-badge">${timingBadge}</div>
+          <div class="upcoming-alert-venue">${nextMatch.venueName}</div>
+          <div class="player-meta" style="margin-bottom: 6px;">
+            ${state.lang === "ar" ? "البارتنر:" : "Partner:"} <strong>${nextMatch.partnerName}</strong> • ${nextMatch.date}
+          </div>
+          <div class="player-meta" style="margin-bottom: 8px;">
+            ${state.lang === "ar" ? "الموعد:" : "Slot:"} <strong>${nextMatch.windowLabel}</strong>
+          </div>
+          <div class="desk-pass-head" style="margin-bottom: 0;">
+            <span>${state.lang === "ar" ? "كود التشييك:" : "Check-In Code:"}</span>
+            <span class="desk-code-pill">${nextMatch.checkInCode}</span>
+          </div>
+        </div>
+        <p class="player-meta">
+          ${
+            state.lang === "ar"
+              ? "الإلغاء خلال ٣ ساعات من موعد الماتش يترتب عليه رسوم إلغاء ٥٠ جنيه."
+              : "Cancelling within 3 hours of match start incurs a 50 EGP cancellation fee."
+          }
+        </p>
+      `;
+
+      state.upcomingPopupShownForId = nextMatch.id;
+      document.getElementById("upcomingMatchModal").classList.add("open");
+    }
+
+    function maybeShowUpcomingMatchPopup(forceNew = false) {
+      if (state.authMode !== "authenticated") return;
+      const nextMatch = getNextUpcomingBooking();
+      if (!nextMatch) return;
+      if (!forceNew && state.upcomingPopupShownForId === nextMatch.id) return;
+      setTimeout(() => openUpcomingMatchPopup(false), 450);
+    }
+
+    function closeUpcomingMatchPopup() {
+      document.getElementById("upcomingMatchModal").classList.remove("open");
+    }
+
+    function goToLockedPassFromPopup() {
+      const nextMatch = getNextUpcomingBooking();
+      if (nextMatch) {
+        state.expandedPassId = nextMatch.id;
+        renderBookings();
+      }
+      closeUpcomingMatchPopup();
+      switchTab("book");
+    }
+
+    function toggleDeskPass(bookingId) {
+      state.expandedPassId = state.expandedPassId === bookingId ? null : bookingId;
+      renderBookings();
+    }
+
+    function copyPassCode(code) {
+      const temp = document.createElement("textarea");
+      temp.value = code;
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand("copy");
+      } catch (err) {}
+      document.body.removeChild(temp);
+      showToast(
+        state.lang === "ar"
+          ? `تم نسخ الباس: ${code}`
+          : `Copied pass code: ${code}`
+      );
+    }
+
+    function cancelBooking(bookingId) {
+      if (!requireAccountForInteraction(state.lang === "ar" ? "إلغاء حجز" : "cancel a booking")) return;
+      const booking = state.bookings.find((b) => b.id === bookingId);
+      if (!booking || booking.status !== "LOCKED") return;
+
+      const hourStr = String(booking.startHour ?? 9).padStart(2, "0");
+      const matchStart = new Date(`${booking.date}T${hourStr}:00:00`);
+      const hoursUntilStart = (matchStart.getTime() - Date.now()) / (1000 * 60 * 60);
+      const within3Hours = hoursUntilStart <= 3;
+
+      booking.status = "CANCELLED";
+      releaseGlobalLockedSlot(booking.id);
+      saveCurrentUserActivity();
+      renderBookings();
+      renderLiveSlotGrid();
+      showToast(
+        within3Hours
+          ? (state.lang === "ar"
+              ? `تم الإلغاء خلال ٣ ساعات — رسوم إلغاء ٥٠ جنيه (${booking.id})`
+              : `Cancelled within 3 hours — 50 EGP cancellation fee applied (${booking.id})`)
+          : (state.lang === "ar"
+              ? `تم الإلغاء مجاناً (أكثر من ٣ ساعات) (${booking.id})`
+              : `Cancelled free (> 3h before start) (${booking.id})`)
+      );
+    }
+
+    function renderBookings() {
+      const list = document.getElementById("myBookingsList");
+      if (!list) return;
+      document.getElementById("bookingsCount").textContent = state.bookings.length;
+      if (!state.bookings.length) {
+        list.innerHTML = `<p class="player-meta">No locked matches yet. Verify payment and lock a court slot on the left to generate your Club Desk Pass.</p>`;
+        return;
+      }
+
+      list.innerHTML = state.bookings
+        .map((b) => {
+          const isLocked = b.status === "LOCKED" && b.paymentStatus === "VERIFIED_SECURED";
+          const showPass = isLocked && state.expandedPassId === b.id;
+          return `
+            <div class="booking-item">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                <strong>${b.id} • ${b.venueName}</strong>
+                <span class="status-pill ${isLocked ? "status-locked" : "status-cancelled"}">
+                  ${isLocked ? "LOCKED • MONEY SECURED" : b.status}
+                </span>
+              </div>
+              <div class="player-meta" style="margin-bottom:4px;">
+                Partner: <strong>${b.partnerName}</strong> • ${b.date} • ${b.windowLabel}
+              </div>
+              <div class="player-meta" style="margin-bottom:8px;">
+                Verified Payment: <strong>${b.paidAmount} EGP</strong> (${b.method}) • Txn: <code>${b.txRef || "VERIFIED"}</code>
+              </div>
+              ${
+                b.score
+                  ? `<div class="score-pill">🎾 Score: ${b.score.sets} (${b.score.outcome})</div>`
+                  : ""
+              }
+              <div class="card-actions">
+                ${
+                  isLocked
+                    ? `<button type="button" class="btn btn-ghost" style="padding:6px 10px;font-size:0.76rem;" onclick="toggleDeskPass('${b.id}')">
+                        ${showPass ? "Hide Desk Pass" : "Desk Pass"}
+                      </button>
+                      <button type="button" class="btn btn-lime" style="padding:6px 10px;font-size:0.76rem;" onclick="openScoreModal('${b.id}')">
+                        ${b.score ? "Edit Score" : "Log Score"}
+                      </button>
+                      <button type="button" class="btn btn-danger" style="padding:6px 10px;font-size:0.76rem;" onclick="cancelBooking('${b.id}')">
+                        Cancel Match
+                      </button>`
+                    : ""
+                }
+              </div>
+              ${
+                showPass
+                  ? `<div class="desk-pass-box">
+                      <div class="desk-pass-head">
+                        <span>CLUB DESK PASS • VERIFIED SECURED</span>
+                        <span class="desk-code-pill">${b.checkInCode}</span>
+                      </div>
+                      <div class="desk-pass-grid">
+                        <div><strong>Booking ID:</strong> ${b.id}</div>
+                        <div><strong>Txn Ref:</strong> ${b.txRef || "VERIFIED"}</div>
+                        <div><strong>Court / Mode:</strong> ${b.venueName}</div>
+                        <div><strong>Partner:</strong> ${b.partnerName}</div>
+                        <div><strong>Slot:</strong> ${b.date} • ${b.windowLabel}</div>
+                        <div><strong>Paid &amp; Secured:</strong> ${b.paidAmount} EGP (${b.method})</div>
+                      </div>
+                      <button type="button" class="btn btn-primary" style="padding:6px 10px;font-size:0.75rem;" onclick="copyPassCode('${b.checkInCode}')">
+                        Copy Pass
+                      </button>
+                    </div>`
+                  : ""
+              }
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const dateInput = document.getElementById("bookingDate");
+      if (dateInput) {
+        dateInput.min = getTodayISO();
+        if (!dateInput.value) {
+          dateInput.value = getTomorrowISO();
+        }
+      }
+      purgePlaceholderEntriesOnLoad();
+      restoreSessionIfExists();
+      updatePrimeCountdown();
+      setInterval(updatePrimeCountdown, 1000);
+      populateVenues();
+      populatePartners();
+      renderPlayers();
+      renderFriendChips();
+      renderChat();
+      renderRequests();
+      updateBookingSummary();
+      renderBookings();
+      updateHeaderAccountUI();
+      updateProZoneUI();
+      if (state.authMode === "authenticated") {
+        maybeShowUpcomingMatchPopup(false);
+      }
+    });
+  </script>
+</body>
+</html>

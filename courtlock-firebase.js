@@ -14,13 +14,14 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  arrayUnion,
   onSnapshot,
   query,
   orderBy,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-// Paste your values from `firebase apps:sdkconfig WEB <APP_ID> --project courtlock-2490b`
+// Keep your real Firebase keys here
 const firebaseConfig = {
   apiKey: "PASTE_YOUR_API_KEY_HERE",
   authDomain: "courtlock-2490b.firebaseapp.com",
@@ -34,7 +35,6 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Helper: Convert phone number to a valid Firebase Auth email if the user leaves Email blank
 function toAuthEmail(phone, email) {
   const cleanEmail = (email || "").trim().toLowerCase();
   if (cleanEmail && cleanEmail.includes("@")) return cleanEmail;
@@ -42,40 +42,55 @@ function toAuthEmail(phone, email) {
   return `${digits}@courtlock.app`;
 }
 
-// 1. Live Radar Listener (All registered players across all phones/browsers)
+// 1. LIVE PLAYER RADAR: Connects every registered user onto the main home page
 onSnapshot(collection(db, "players"), (snapshot) => {
   const livePlayers = [];
   snapshot.forEach((docSnap) => {
     const data = docSnap.data();
     if (data && data.fullName) {
-      livePlayers.push({ id: docSnap.id, ...data });
+      livePlayers.push({
+        id: docSnap.id,
+        ...data,
+        name: data.fullName,
+        friends: Array.isArray(data.friends) ? data.friends : []
+      });
     }
   });
+
   if (window.state) {
     window.state.radarPlayers = livePlayers;
     const countEl = document.getElementById("radarCount");
     if (countEl) countEl.textContent = String(livePlayers.length);
-    if (typeof window.renderPlayers === "function") window.renderPlayers();
-    if (typeof window.populatePartners === "function") window.populatePartners();
+    window.renderPlayers?.();
+    window.populatePartners?.();
+    window.renderFriendsList?.();
   }
 });
 
-// 2. Auth State Listener (Keeps user signed in across refreshes)
+// 2. AUTH & REAL-TIME SYNC (Profile, Friends, Match Requests, Bookings)
 onAuthStateChanged(auth, (fbUser) => {
   if (!fbUser || !window.state) return;
+
+  // Sync current user's profile & friends list
   onSnapshot(doc(db, "players", fbUser.uid), (docSnap) => {
     if (!docSnap.exists()) return;
     const profile = docSnap.data();
     window.state.authMode = "authenticated";
-    window.state.user = { id: fbUser.uid, ...profile };
+    window.state.user = {
+      id: fbUser.uid,
+      ...profile,
+      friends: Array.isArray(profile.friends) ? profile.friends : []
+    };
+    window.state.friends = window.state.user.friends;
     document.getElementById("entryGate")?.classList.add("hidden");
     document.getElementById("watchOnlyBanner")?.classList.remove("visible");
     window.updateHeaderAccountUI?.();
     window.updateProZoneUI?.();
     window.renderPlayers?.();
+    window.renderFriendsList?.();
   });
 
-  // Live Match Requests for the signed-in user
+  // Sync incoming & outgoing Match Challenges + Friend Requests
   onSnapshot(collection(db, "matchRequests"), (snap) => {
     const incoming = [];
     const outgoing = [];
@@ -91,19 +106,19 @@ onAuthStateChanged(auth, (fbUser) => {
     window.renderPlayers?.();
   });
 
-  // Live Bookings for the signed-in user
+  // Sync Court Bookings
   onSnapshot(collection(db, "bookings"), (snap) => {
     const myBookings = [];
     snap.forEach((d) => {
       const b = { id: d.id, ...d.data() };
-      if (b.userId === fbUser.uid) myBookings.push(b);
+      if (b.userId === fbUser.uid || b.opponentId === fbUser.uid) myBookings.push(b);
     });
     window.state.bookings = myBookings;
     window.renderBookings?.();
   });
 });
 
-// 3. Override Create Account to write to Firebase Auth + Firestore `players`
+// 3. REGISTER NEW PLAYER (Appears immediately on everyone's Home Page Radar)
 window.handleCreateAccount = async function (e) {
   e.preventDefault();
   try {
@@ -146,6 +161,7 @@ window.handleCreateAccount = async function (e) {
       level: "Intermediate",
       surface: "Clay & Hard",
       online: true,
+      friends: [],
       styles: ["Active Player", area],
       pass: "FREE",
       createdAt: serverTimestamp()
@@ -153,39 +169,53 @@ window.handleCreateAccount = async function (e) {
 
     document.getElementById("registerForm")?.reset();
     document.getElementById("entryGate")?.classList.add("hidden");
-    window.showToast?.(`Welcome ${firstName}! Your profile is now live on CourtLock.`);
+    window.showToast?.(`Welcome ${firstName}! You are now live on the main radar.`);
   } catch (err) {
     window.showToast?.(`Registration error: ${err.message}`);
   }
 };
 
-// 4. Override Sign In to authenticate via Firebase Auth
+// 4. SIGN IN / SIGN OUT
 window.handleSignIn = async function (e) {
   e.preventDefault();
   window.clearSigninError?.();
   try {
     const identifier = document.getElementById("loginIdentifier").value.trim();
     const password = document.getElementById("loginPassword").value;
-    const authEmail = toAuthEmail(identifier, identifier);
-    await signInWithEmailAndPassword(auth, authEmail, password);
+    await signInWithEmailAndPassword(auth, toAuthEmail(identifier, identifier), password);
     document.getElementById("signinForm")?.reset();
     document.getElementById("entryGate")?.classList.add("hidden");
-    window.showToast?.("Signed in to CourtLock!");
+    window.showToast?.("Signed in!");
   } catch (err) {
     window.setSigninError?.(`Sign-in failed: ${err.message}`);
   }
 };
 
-// 5. Override Sign Out
 window.signOutAccount = async function () {
   await signOut(auth);
   window.state.authMode = "watch_only";
   window.updateHeaderAccountUI?.();
   window.openEntryGate?.();
-  window.showToast?.("Signed out.");
 };
 
-// 6. Override Match Requests to sync across devices
+// 5. ADD FRIEND (Connects two players mutually in Firestore)
+window.sendFriendRequest = async function (targetPlayerId) {
+  const user = window.state?.user;
+  const target = (window.state?.radarPlayers || []).find((p) => p.id === targetPlayerId);
+  if (!user?.id || !target) return;
+
+  if ((user.friends || []).includes(target.id)) {
+    window.showToast?.(`You are already friends with ${target.name}.`);
+    return;
+  }
+
+  // Add each other as friends directly and send a notification request
+  await updateDoc(doc(db, "players", user.id), { friends: arrayUnion(target.id) });
+  await updateDoc(doc(db, "players", target.id), { friends: arrayUnion(user.id) });
+  window.showToast?.(`${target.name} added to your Friends list!`);
+};
+
+// 6. CHALLENGE PLAYER TO A MATCH & ACCEPT CHALLENGE
 window.submitMatchRequest = async function (e) {
   e.preventDefault();
   const target = window.state?.pendingTargetPlayer;
@@ -200,21 +230,46 @@ window.submitMatchRequest = async function (e) {
     utr: user.utr || "Open Level",
     format: document.getElementById("reqFormat").value,
     time: document.getElementById("reqTime").value.trim(),
-    note: document.getElementById("reqNote").value.trim() || "Ready to play.",
+    note: document.getElementById("reqNote").value.trim() || "Let's play!",
     status: "PENDING",
     createdAt: serverTimestamp()
   });
 
   window.closeRequestModal?.();
-  window.showToast?.(`Match request sent to ${target.name}!`);
+  window.showToast?.(`Match challenge sent to ${target.name}!`);
+};
+
+window.acceptRequest = async function (reqId) {
+  const req = (window.state?.incomingRequests || []).find((r) => r.id === reqId);
+  const user = window.state?.user;
+  if (!req || !user?.id) return;
+
+  await updateDoc(doc(db, "matchRequests", reqId), { status: "ACCEPTED" });
+  // Automatically connect both opponents as friends when a match is accepted
+  await updateDoc(doc(db, "players", user.id), { friends: arrayUnion(req.fromId) });
+  await updateDoc(doc(db, "players", req.fromId), { friends: arrayUnion(user.id) });
+
+  // Create a shared match booking on both players' schedules
+  await addDoc(collection(db, "bookings"), {
+    userId: user.id,
+    opponentId: req.fromId,
+    opponentName: req.fromName,
+    hostName: user.fullName,
+    format: req.format || "Singles Match",
+    time: req.time || "Upcoming Match",
+    status: "CONFIRMED",
+    createdAt: serverTimestamp()
+  });
+
+  window.showToast?.(`Match accepted with ${req.fromName}!`);
 };
 
 window.declineRequest = async function (reqId) {
   await updateDoc(doc(db, "matchRequests", reqId), { status: "DECLINED" });
-  window.showToast?.("Request declined.");
+  window.showToast?.("Challenge declined.");
 };
 
 window.cancelOutgoingRequest = async function (reqId) {
   await deleteDoc(doc(db, "matchRequests", reqId));
-  window.showToast?.("Request cancelled.");
+  window.showToast?.("Challenge cancelled.");
 };

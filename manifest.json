@@ -1,6 +1,8 @@
 {
+  "id": "/CourtLock/",
   "name": "CourtLock — Tennis Matchmaking & Court Booking",
   "short_name": "CourtLock",
+  "description": "Connect with local tennis players and lock your court bookings instantly.",
   "start_url": "/CourtLock/",
   "scope": "/CourtLock/",
   "display": "standalone",
@@ -8,11 +10,10 @@
   "theme_color": "#070b12",
   "icons": [
     {
-      "src": "icon-512.png",
+      "src": "https://adamshady214.github.io/CourtLock/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
-```[cite: 8]

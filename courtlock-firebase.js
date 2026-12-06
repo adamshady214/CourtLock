@@ -23,12 +23,12 @@ import {
 
 // Keep your real Firebase keys here
 const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY_HERE",
+  apiKey: "AIzaSyD6azKMZJD6naBUbAcdtF-nYFgeUeoWhEY",
   authDomain: "courtlock-2490b.firebaseapp.com",
   projectId: "courtlock-2490b",
   storageBucket: "courtlock-2490b.firebasestorage.app",
-  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID_HERE",
-  appId: "PASTE_YOUR_APP_ID_HERE"
+  messagingSenderId: "956982717386",
+  appId: "1:956982717386:web:42814e471b827209a67d33"
 };
 
 const app = initializeApp(firebaseConfig);
